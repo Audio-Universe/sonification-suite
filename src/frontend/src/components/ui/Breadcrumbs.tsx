@@ -177,6 +177,7 @@ export default function Breadcrumbs() {
                       opacity={0.7}
                       _hover={{ opacity: 1 }}
                       transition="opacity 0.15s ease"
+                      aria-label={`Go to ${step.label} page`}
                     >
                       {step.label}
                     </Breadcrumb.Link>

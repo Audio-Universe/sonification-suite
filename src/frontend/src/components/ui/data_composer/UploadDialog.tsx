@@ -140,7 +140,7 @@ export default function UploadDialog({
                 >
                   <FileUpload.HiddenInput />
 
-                  <Field.Root>
+                  <Field.Root aria-label='Upload file'>
                     <Field.Label fontWeight="semibold">Upload file</Field.Label>
 
                     <Input asChild cursor="button">

@@ -128,8 +128,11 @@ export default function CustomStyleMenu({
 
   // Swap the currently selected sound for a compatible one if data mode changes
   useEffect(() => {
-    if (!filteredSounds.some((s) => s.name === sound.name)) {
-      setSound(filteredSounds[0] ?? defaultSound);
+    if (
+      filteredSounds.length > 0 &&
+      !filteredSounds.some((s) => s.name === sound.name)
+    ) {
+      setSound(filteredSounds[0]);
     }
   }, [filteredSounds, sound]);
 

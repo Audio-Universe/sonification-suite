@@ -6,6 +6,7 @@ import {
   VStack,
   Separator,
   ScrollArea,
+  VisuallyHidden,
 } from "@chakra-ui/react";
 import { Layer } from "../../../types/layers";
 import { Fragment } from "react";
@@ -55,8 +56,11 @@ export default function VolumeMixer({
                       {layer.label}
                     </Text>
 
+                    <VisuallyHidden id={`volume-label-${layer.id}`}>
+                      {layer.label} volume
+                    </VisuallyHidden>
                     <Slider.Root
-                      aria-label={[layer.label + " volume"]}
+                      aria-labelledby={[`volume-label-${layer.id}`]}
                       orientation="vertical"
                       height="180px"
                       colorPalette="teal"

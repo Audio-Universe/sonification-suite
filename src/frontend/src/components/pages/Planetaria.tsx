@@ -56,6 +56,7 @@ export default function Planetaria() {
                 onClick={() => navigate(astroType.page!)}
                 cursor="pointer"
                 role="button"
+                aria-label={`Go to ${astroType.label} page`}
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -100,7 +101,7 @@ export default function Planetaria() {
               </LinkOverlay>
 
               <Card.Body>
-                <Card.Title mb="2">{astroType.label}</Card.Title>
+                <Card.Title mb="2" as='h2'>{astroType.label}</Card.Title>
                 {astroType.label === "Constellations" && (
                   <Badge
                     animation="scale-in 500ms ease-out"
@@ -131,6 +132,7 @@ export default function Planetaria() {
             rel="noopener noreferrer"
             cursor="pointer"
             role="button"
+            aria-label="Open Suggestions and examples page in another tab"
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
