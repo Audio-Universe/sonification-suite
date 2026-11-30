@@ -73,9 +73,11 @@ def get_or_create_session(
         if not is_bot(user_agent):
             log_event(session_id=session_id, ip=connection.client.host, event='session_start')
 
-        # Create session directory for user's files
-        user_dir = TMP_DIR / session_id
-        user_dir.mkdir(exist_ok=True)
+    # A browser can retain a session cookie after its directory has been
+    # removed by cleanup, so ensure the directory exists for both new and
+    # returning sessions.
+    user_dir = TMP_DIR / session_id
+    user_dir.mkdir(parents=True, exist_ok=True)
 
     return {'session_id': session_id}
 
@@ -497,7 +499,7 @@ def convert_to_mp3(wav_file: str) -> str:
     system_ffmpeg = shutil.which("ffmpeg")
 
     if system_ffmpeg:
-        # Production/Linux server
+        # Production/Linux server/ffmpeg installed
         AudioSegment.converter = system_ffmpeg
     else:
         # Development/Windows

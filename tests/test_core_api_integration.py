@@ -1,4 +1,5 @@
 import base64
+import os
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,39 @@ def test_session_cookie_is_created_and_persisted(api_client):
     assert second.status_code == 200
     assert second.json() == {"session_id": session_id}
     assert "set-cookie" not in second.headers
+
+
+def test_session_directory_is_recreated_for_existing_cookie(
+    api_client, backend_storage
+):
+    session_id = start_session(api_client)
+    session_dir = backend_storage.tmp_dir / session_id
+    session_dir.rmdir()
+
+    response = api_client.get("/core/session/")
+
+    assert response.status_code == 200
+    assert response.json() == {"session_id": session_id}
+    assert session_dir.is_dir()
+
+
+def test_api_request_recreates_and_refreshes_existing_session_directory(
+    api_client, backend_storage
+):
+    session_id = start_session(api_client)
+    session_dir = backend_storage.tmp_dir / session_id
+    session_dir.rmdir()
+
+    recreated = api_client.get("/core/get-outputs/")
+
+    assert recreated.status_code == 200
+    assert session_dir.is_dir()
+
+    os.utime(session_dir, (1, 1))
+    response = api_client.get("/core/get-outputs/")
+
+    assert response.status_code == 200
+    assert session_dir.stat().st_mtime > 1
 
 
 def test_separate_clients_receive_independent_sessions(

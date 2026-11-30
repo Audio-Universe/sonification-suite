@@ -1,4 +1,4 @@
-import logging, asyncio, sys, traceback
+import logging, asyncio, os, sys, traceback
 logging.basicConfig(level=logging.DEBUG)
 for lib in ["uvicorn", "matplotlib", "httpcore", "asyncio", "httpx", "urllib3", 'lightkurve', 'scipy']:
     logging.getLogger(lib).setLevel(logging.INFO)
@@ -104,7 +104,12 @@ app.add_middleware(
 async def session_middleware(request: Request, call_next):
 
     session_id = request.cookies.get("session_id")
-    
+
+    if session_id:
+        session_dir = TMP_DIR / session_id
+        session_dir.mkdir(parents=True, exist_ok=True)
+        os.utime(session_dir, None)
+
     # Set the context variable
     token = session_id_var.set(session_id)
     
