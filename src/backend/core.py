@@ -13,6 +13,7 @@ from scipy.io import wavfile
 from scipy.signal import spectrogram, resample_poly
 from io import BytesIO
 from pydub import AudioSegment
+from dotenv import load_dotenv
 
 # Internal imports (from Suite)
 from paths import TMP_DIR, STYLE_FILES_DIR, SUGGESTED_DATA_DIR, SYNTHS_DIR, SAMPLES_DIR
@@ -25,6 +26,8 @@ from inputs_outputs import INPUTS, OUTPUTS
 from analytics import log_event
 
 router = APIRouter(prefix='/core')
+
+load_dotenv()
 
 logging.basicConfig(level=logging.DEBUG)
 logging.getLogger("pydub.converter").setLevel(logging.WARNING) # Suppress basic pydub logging
@@ -503,7 +506,7 @@ def convert_to_mp3(wav_file: str) -> str:
         AudioSegment.converter = system_ffmpeg
     else:
         # Development/Windows
-        local_ffmpeg = r"C:\Users\ngc133\ffmpeg\bin\ffmpeg.exe"
+        local_ffmpeg = os.getenv("FFMPEG_PATH")
 
         if not Path(local_ffmpeg).exists():
             raise RuntimeError(
