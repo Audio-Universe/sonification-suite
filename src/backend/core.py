@@ -184,8 +184,11 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                     raise ValueError(f'{data_type} file type not suitable for sonification, please use .csv.')
             
             # Use the row number as Time if the data has no column for it (see add_row_index_time)
+            uses_row_number = False
             if request.soni_type == 'data_composer':
-                df = add_row_index_time(df, read_YAML_file(style_filepath))
+                indexed = add_row_index_time(df, read_YAML_file(style_filepath))
+                uses_row_number = indexed is not df
+                df = indexed
             
             # Make all necessary edits to Style file
             style_dict = preprocess_style(style_filepath, df, request)
@@ -201,6 +204,11 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                 'angle_unit': 'degrees', # use degrees as standard for azimuth/polar
                 'source_names': get_source_names(df, request.soni_type, layer)
             }
+            
+            if uses_row_number:
+                # Row numbers aren't comparable between datasets, so stretch this layer over the
+                # whole duration rather than placing it on the shared time axis
+                kwargs['time_scaling'] = 'fit'
             
             # Handle case 'Place on Dome' feature is being used
             if request.observer:
