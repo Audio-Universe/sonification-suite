@@ -115,6 +115,7 @@ export default function Sonify() {
 
   const [observerOpen, setObserverOpen] = useState(false);
   const [alignStart, setAlignStart] = useState(false);
+  const [overlapOnly, setOverlapOnly] = useState(false);
   const [observerValues, setObserverValues] = useState<ObserverValues | null>(
     null,
   );
@@ -222,6 +223,7 @@ export default function Sonify() {
       system: audioSystem,
       data_name: soniType === "data_composer" ? "Layers" : dataName,
       align_start: soniType === "data_composer" && alignStart,
+      overlap_only: soniType === "data_composer" && overlapOnly,
       observer: observerValues
         ? {
             latitude: observerValues.latitude,
@@ -613,24 +615,44 @@ export default function Sonify() {
               </Stack>
 
               {soniType === "data_composer" && layers.length > 1 && (
-                <HStack>
-                  <Checkbox.Root
-                    colorPalette="teal"
-                    checked={alignStart}
-                    onCheckedChange={(e) => setAlignStart(!!e.checked)}
-                  >
-                    <Checkbox.HiddenInput />
-                    <Checkbox.Control />
-                    <Checkbox.Label fontWeight="semibold">
-                      Align start times
-                    </Checkbox.Label>
-                  </Checkbox.Root>
-                  <InfoTip
-                    content="Start every layer from the same point, keeping the spacing between each layer's own time values. Use this to overlay datasets recorded at different times. When off, layers play at their actual times on a shared time axis."
-                    positioning={{ placement: "right" }}
-                    contentProps={{ maxW: "300px" }}
-                  />
-                </HStack>
+                <VStack align="start" gap={2}>
+                  <HStack>
+                    <Checkbox.Root
+                      colorPalette="teal"
+                      checked={alignStart}
+                      onCheckedChange={(e) => setAlignStart(!!e.checked)}
+                    >
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control />
+                      <Checkbox.Label fontWeight="semibold">
+                        Align start times
+                      </Checkbox.Label>
+                    </Checkbox.Root>
+                    <InfoTip
+                      content="Start every layer from the same point, keeping the spacing between each layer's own time values. Use this to overlay datasets recorded at different times. When off, layers play at their actual times on a shared time axis."
+                      positioning={{ placement: "right" }}
+                      contentProps={{ maxW: "300px" }}
+                    />
+                  </HStack>
+                  <HStack>
+                    <Checkbox.Root
+                      colorPalette="teal"
+                      checked={overlapOnly}
+                      onCheckedChange={(e) => setOverlapOnly(!!e.checked)}
+                    >
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control />
+                      <Checkbox.Label fontWeight="semibold">
+                        Only play where layers overlap
+                      </Checkbox.Label>
+                    </Checkbox.Root>
+                    <InfoTip
+                      content="Play only the stretch of time where every layer has data, from the last layer to start to the first to finish, fitted to the duration. Data outside it is not heard. Combine with Align start times to overlay layers over the shortest layer's span."
+                      positioning={{ placement: "right" }}
+                      contentProps={{ maxW: "300px" }}
+                    />
+                  </HStack>
+                </VStack>
               )}
 
               {observerValues && (

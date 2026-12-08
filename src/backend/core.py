@@ -124,15 +124,18 @@ def generate_sonification(request: SonificationRequest, connection: Request):
 
             Loop through these steps as many times as there are layers
 
-        4. Loop through the Layers again, now that all are added (layers share the figure's time axis,
+        4. If the Data Composer 'Only play where layers overlap' option is on, limit the figure's play range
+        to the time where every layer has data
+        
+        5. Loop through the Layers again, now that all are added (layers share the figure's time axis,
         so adding a layer can move earlier ones in time):
 
-            4.1. Write the layer's Mapping Table to CSV
-            4.2. Write the layer audio to WAV so user can download individual layers
+            5.1. Write the layer's Mapping Table to CSV
+            5.2. Write the layer audio to WAV so user can download individual layers
 
-        5. Write the AudioFigure to WAV in user's session directory
+        6. Write the AudioFigure to WAV in user's session directory
 
-        6. Log the 'sonification generated' event in the analytics file, and cleanup any old audio files
+        7. Log the 'sonification generated' event in the analytics file, and cleanup any old audio files
 
     Args:
         request (SonificationRequest): the request object, containing all sonification instructions
@@ -224,6 +227,17 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                 detail="Error generating sonification. If error persists, please try again with different Style settings."
             )
 
+    # Optionally play only the stretch of time where every Data Composer layer has data
+    if request.soni_type == 'data_composer' and request.overlap_only and len(built_layers) > 1:
+        try:
+            fig.set_play_range(auto='overlap')
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="These layers don't overlap in time, so there is nothing to play with 'Only play where layers overlap'. "
+                       "Try 'Align start times', or turn off the overlap option."
+            )
+    
     # Write per-layer outputs only once every layer is added: layers share the figure's
     # time axis, so each new layer can change where earlier ones sit in time
     for i, style_dict, df in built_layers:
