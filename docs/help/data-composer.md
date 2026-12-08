@@ -38,7 +38,9 @@ Using the **same dataset across all layers** would allow you to hear different v
 
 Alternatively, you might want to use **multiple different datasets** to hear different data sources at the same time.
 
-> **Example:** You have brain wave data for each hemisphere of the brain. On the first layer, you upload the left hemisphere's CSV file. You map `time` to Time, and `voltage` to Filter Cutoff, using the _Windy_ preset. On the second layer, you upload the right hemisphere's CSV file, again mapping `time` to Time and `voltage` to Filter Cutoff, this time using the _Sci-Fi_ style. You will be able to hear both hemispheres' voltage change in sync, each one with a different sound. Note that all layers start and end at the same time, so if the `time` data from each are on different timescales, they will both be either stretched or compressed to fit the duration of the sonification.
+> **Example:** You have brain wave data for each hemisphere of the brain. On the first layer, you upload the left hemisphere's CSV file. You map `time` to Time, and `voltage` to Filter Cutoff, using the _Windy_ preset. On the second layer, you upload the right hemisphere's CSV file, again mapping `time` to Time and `voltage` to Filter Cutoff, this time using the _Sci-Fi_ style. You will be able to hear both hemispheres' voltage change in sync, each one with a different sound.
+
+All layers share one time axis, which spans from the earliest to the latest Time value across every layer and is fitted to the duration of the sonification. Each layer plays at the point its own Time values fall on that axis, so datasets recorded over the same period play together, while datasets from different periods play one after another, with silence for any gap between them. If you would rather overlay datasets regardless of when they were recorded, give them a common time base before uploading, for example by shifting each dataset's time values to start at 0.
 
 ## Step 2: Refine :scissors:
 

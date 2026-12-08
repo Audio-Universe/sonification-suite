@@ -120,14 +120,18 @@ def generate_sonification(request: SonificationRequest, connection: Request):
             3.4. Initialise the kwargs dict which is given to the AudioFigure's sonify() function
             3.5. Set up 'Place on Dome' feature (if using)
             3.6. Add layer to the AudioFigure by calling sonify()
-            3.7. Write the layer's Mapping Table to CSV
-            3.8. Write the layer audio to WAV so user can download individual layers
-            
+
             Loop through these steps as many times as there are layers
-            
-        4. Write the AudioFigure to WAV in user's session directory
-        
-        5. Log the 'sonification generated' event in the analytics file, and cleanup any old audio files
+
+        4. Loop through the Layers again, now that all are added (layers share the figure's time axis,
+        so adding a layer can move earlier ones in time):
+
+            4.1. Write the layer's Mapping Table to CSV
+            4.2. Write the layer audio to WAV so user can download individual layers
+
+        5. Write the AudioFigure to WAV in user's session directory
+
+        6. Log the 'sonification generated' event in the analytics file, and cleanup any old audio files
 
     Args:
         request (SonificationRequest): the request object, containing all sonification instructions
@@ -157,7 +161,8 @@ def generate_sonification(request: SonificationRequest, connection: Request):
     
     # Initialise AudioFigure
     fig = AudioFigure(system=request.system)
-    
+    built_layers = []  # (layer number, style dict, data) for each layer added
+
     for i, layer in enumerate(request.layers, start=1):
         
         # Resolve data and style file names to actual paths in backend
@@ -192,32 +197,48 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                 alt_az = None
             
             # Add layer to the AudioFigure and sonify
-            soni = fig.sonify(df, **kwargs)
-            
+            fig.sonify(df, **kwargs)
+
             if layer.volume != 1:
                 # Set initial volume if not 1 (default)
                 fig.set_level(name=f'sonification_{i}', level=layer.volume)
-            
-            # Write the Mapping Table to CSV in user's session directory
-            write_mapping_table(fig, style_dict, request.soni_type, request.observer, df, i, session_dir)
-            
-            if len(request.layers) > 1:
-                # Save individual layers so users can download them if desired
-                soni.render(progress=False)
-                layer_name = f'layer_{i}.wav'
-                layer_path = session_dir / layer_name
-                soni.save(layer_path)
-            
+
+            built_layers.append((i, style_dict, df))
+
         except HTTPException:
             raise
-        
+
         except Exception as e:
             LOG.error("Error generating sonification:\n" + traceback.format_exc())
             raise HTTPException(
                 status_code=500,
                 detail="Error generating sonification. If error persists, please try again with different Style settings."
             )
-    
+
+    # Write per-layer outputs only once every layer is added: layers share the figure's
+    # time axis, so each new layer can change where earlier ones sit in time
+    for i, style_dict, df in built_layers:
+        try:
+            # Write the Mapping Table to CSV in user's session directory
+            write_mapping_table(fig, style_dict, request.soni_type, request.observer, df, i, session_dir)
+
+            if len(request.layers) > 1:
+                # Save individual layers so users can download them if desired.
+                # Look the layer up from the figure rather than keeping the object sonify()
+                # returned: the figure re-builds a layer when the shared time axis changes
+                soni = fig.sonifications[f'sonification_{i}']
+                soni.render(progress=False)
+                layer_name = f'layer_{i}.wav'
+                layer_path = session_dir / layer_name
+                soni.save(layer_path)
+
+        except Exception as e:
+            LOG.error("Error generating sonification:\n" + traceback.format_exc())
+            raise HTTPException(
+                status_code=500,
+                detail="Error generating sonification. If error persists, please try again with different Style settings."
+            )
+
     filename = 'audio_figure.wav'
     filepath = session_dir / filename
     
