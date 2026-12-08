@@ -1037,8 +1037,8 @@ def format_style(settings: CustomStyleSettings):
                 # Swap time for time_evo if using Objects
                 m['output'] = 'time_evo'
             else:
-                # Add extra time for Events to play out
-                m['input_range'] = ['0%', '110%']
+                # Events span the full duration; STRAUSS ring-out lets the last ones play out
+                m['input_range'] = ['0%', '100%']
                 
         elif m['output'] == 'pitch':
             # Swap pitch for pitch_shift if Objects, or Events with no notes given

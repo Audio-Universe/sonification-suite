@@ -16,7 +16,7 @@ generator:
 map:
     
   - input: 'magnitude'
-    input_range: ['0%', '150%']
+    input_range: ['0%', '100%']
     output: 'time'
 
   - input: 'magnitude'

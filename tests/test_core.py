@@ -59,7 +59,7 @@ def test_format_style_converts_events_without_notes(monkeypatch):
     assert style["sources"] == "events"
     assert style["generator"] == {"type": "sampler", "sample": "Example Sample"}
     assert style["map"] == [
-        {"input": 0, "output": "time", "input_range": ["0%", "110%"]},
+        {"input": 0, "output": "time", "input_range": ["0%", "100%"]},
         {"input": 1, "output": "pitch_shift", "output_range": [0, 24]},
     ]
     assert style["pitch_binning"] == "uniform"

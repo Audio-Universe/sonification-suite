@@ -16,7 +16,7 @@ map:
     function: 'invert'
 
   - input: 'ra_corrected'
-    input_range: ['0%', '110%']
+    input_range: ['0%', '100%']
     output: 'time'
     function: 'invert'
 
