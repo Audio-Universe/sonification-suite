@@ -43,6 +43,7 @@ class SonificationRequest(BaseModel):
     system: Literal['mono', 'stereo', '5.1', '7.1']
     data_name: str
     observer: Optional[dict]
+    align_start: bool = False  # Data Composer: shift each layer's time values to start from 0
     
 class VolumeRequest(BaseModel):
     volumes: list[float]

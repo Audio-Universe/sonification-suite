@@ -18,7 +18,7 @@ from pydub import AudioSegment
 from paths import TMP_DIR, STYLE_FILES_DIR, SUGGESTED_DATA_DIR, SYNTHS_DIR, SAMPLES_DIR
 from context import session_id_var
 from utils import resolve_file, read_YAML_file, write_YAML_file, is_synth, write_sound_to_style, cleanup_old_layers, is_bot
-from sonification_helpers import get_source_names, preprocess_style, place_on_dome, write_mapping_table
+from sonification_helpers import get_source_names, preprocess_style, place_on_dome, write_mapping_table, align_time_start
 from generator_mods import GENERATOR_MODS
 from request_models import DataRequest, CustomStyleSettings, SonificationRequest, SoundInfo, VolumeRequest
 from inputs_outputs import INPUTS, OUTPUTS
@@ -116,7 +116,8 @@ def generate_sonification(request: SonificationRequest, connection: Request):
         
             3.1. Resolve data and style refs to their full filepaths
             3.2. Convert data to Pandas DataFrame
-            3.3. Pre-process Style file by making all necessary edits
+            3.3. Pre-process Style file by making all necessary edits (and shift the layer's time values to
+            start from 0, if the Data Composer 'Align start times' option is on)
             3.4. Initialise the kwargs dict which is given to the AudioFigure's sonify() function
             3.5. Set up 'Place on Dome' feature (if using)
             3.6. Add layer to the AudioFigure by calling sonify()
@@ -181,6 +182,10 @@ def generate_sonification(request: SonificationRequest, connection: Request):
             
             # Make all necessary edits to Style file
             style_dict = preprocess_style(style_filepath, df, request)
+            
+            # Optionally start every Data Composer layer from the same point in time
+            if request.soni_type == 'data_composer' and request.align_start:
+                df = align_time_start(df, style_dict)
             
             # Build dict with keyword arguments for sonification function
             kwargs = {

@@ -20,6 +20,7 @@ import {
   Box,
   ActionBar,
   Button,
+  Checkbox,
   createListCollection,
   CloseButton,
   Dialog,
@@ -113,6 +114,7 @@ export default function Sonify() {
   const [totalDays, setTotalDays] = useState<number>(0);
 
   const [observerOpen, setObserverOpen] = useState(false);
+  const [alignStart, setAlignStart] = useState(false);
   const [observerValues, setObserverValues] = useState<ObserverValues | null>(
     null,
   );
@@ -219,6 +221,7 @@ export default function Sonify() {
       duration: length,
       system: audioSystem,
       data_name: soniType === "data_composer" ? "Layers" : dataName,
+      align_start: soniType === "data_composer" && alignStart,
       observer: observerValues
         ? {
             latitude: observerValues.latitude,
@@ -608,6 +611,27 @@ export default function Sonify() {
                   </HStack>
                 )}
               </Stack>
+
+              {soniType === "data_composer" && layers.length > 1 && (
+                <HStack>
+                  <Checkbox.Root
+                    colorPalette="teal"
+                    checked={alignStart}
+                    onCheckedChange={(e) => setAlignStart(!!e.checked)}
+                  >
+                    <Checkbox.HiddenInput />
+                    <Checkbox.Control />
+                    <Checkbox.Label fontWeight="semibold">
+                      Align start times
+                    </Checkbox.Label>
+                  </Checkbox.Root>
+                  <InfoTip
+                    content="Start every layer from the same point, keeping the spacing between each layer's own time values. Use this to overlay datasets recorded at different times. When off, layers play at their actual times on a shared time axis."
+                    positioning={{ placement: "right" }}
+                    contentProps={{ maxW: "300px" }}
+                  />
+                </HStack>
+              )}
 
               {observerValues && (
                 <HStack

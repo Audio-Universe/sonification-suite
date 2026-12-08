@@ -5,7 +5,7 @@ They all perform a specific, smaller task which is part of the larger sonificati
 
 from request_models import SonificationRequest
 from pathlib import Path
-from utils import read_YAML_file, write_YAML_file, write_sound_to_style, is_time_series
+from utils import read_YAML_file, write_YAML_file, write_sound_to_style, is_time_series, get_time_axis
 from night_sky import handle_observer
 from strauss import AudioFigure
 
@@ -43,6 +43,21 @@ def preprocess_style(style_filepath: Path, df: pd.DataFrame, request: Sonificati
                 break
         
     return style_dict
+
+def align_time_start(df: pd.DataFrame, style_dict: dict) -> pd.DataFrame:
+    """Shift a layer's time column so its earliest value is 0, keeping the intervals between values.
+    
+    Used by Data Composer's 'Align start times' option, so layers recorded at different times
+    all start together on the shared time axis. Data with no time mapping is returned unchanged.
+    """
+    time_axis = get_time_axis(style_dict)
+    if time_axis is None:
+        return df
+    
+    column = df.columns[time_axis] if isinstance(time_axis, int) else time_axis
+    aligned = df.copy()
+    aligned[column] = aligned[column] - aligned[column].min()
+    return aligned
 
 def place_on_dome(observer_info: dict, style: dict, kwargs: dict, audio_system: str):
     

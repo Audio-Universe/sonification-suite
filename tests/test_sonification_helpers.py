@@ -23,6 +23,28 @@ def test_get_source_names_returns_ids_only_for_supported_data_types():
     )) is None
 
 
+def test_align_time_start_shifts_time_column_to_zero_keeping_intervals():
+    frame = pd.DataFrame({"time": [1472.5, 1473.0, 1475.5], "flux": [3.0, 2.0, 1.0]})
+
+    # Time given by column name
+    aligned = helpers.align_time_start(
+        frame, {"map": [{"input": "time", "output": "time"}, {"input": "flux", "output": "pitch"}]}
+    )
+    assert aligned["time"].tolist() == [0.0, 0.5, 3.0]
+    assert aligned["flux"].tolist() == [3.0, 2.0, 1.0]
+    assert frame["time"].tolist() == [1472.5, 1473.0, 1475.5]  # input left unchanged
+
+    # Time given by position in the map (no input), as in the built-in Data Composer styles
+    by_position = helpers.align_time_start(
+        frame, {"map": [{"output": "time_evo"}, {"output": "cutoff"}]}
+    )
+    assert by_position["time"].tolist() == [0.0, 0.5, 3.0]
+
+    # No time mapping: unchanged
+    untimed = helpers.align_time_start(frame, {"map": [{"input": "flux", "output": "pitch"}]})
+    assert untimed.equals(frame)
+
+
 def test_preprocess_style_adds_note_limit_and_custom_constellation_order(
     monkeypatch, tmp_path
 ):
