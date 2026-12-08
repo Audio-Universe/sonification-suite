@@ -148,3 +148,27 @@ def test_validate_layer_reports_missing_nonnumeric_and_insufficient_columns(
         "non_numeric_columns": ["label"],
         "insufficient_columns": {"style": 3, "data": 2},
     }
+
+
+def test_validate_layer_accepts_one_column_short_using_row_number_for_time(
+    monkeypatch, tmp_path
+):
+    data_path = tmp_path / "data.csv"
+    style_path = tmp_path / "style.yml"
+    pd.DataFrame({"flux": [1.0, 2.0, 3.0]}).to_csv(data_path, index=False)
+    style_path.write_text("map:\n  - output: time\n  - output: cutoff\n")
+    monkeypatch.setattr(
+        data_composer,
+        "resolve_file",
+        lambda ref: data_path if ref.endswith("data.csv") else style_path,
+    )
+
+    result = data_composer.validate_layer(
+        LayerRequest(data_ref="session:data.csv", style_ref="session:style.yml")
+    )
+
+    assert result == {
+        "missing_columns": [],
+        "non_numeric_columns": [],
+        "insufficient_columns": None,
+    }

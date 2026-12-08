@@ -52,7 +52,7 @@ Here, you can select which columns to use, which rows to start and end at, and h
 
 Check or uncheck the column names to include or remove them from your dataset. If you are going to create a custom Style for this layer, this might not be necessary, as you will select which columns (**_Inputs_**) to map to which **_Outputs_** in the Custom Style Menu.
 
-However, **if you use a preset Style, the ordering of the columns matters**. All of the preset Styles use the first (left-most) column in your dataset as the Time mapping. The second column is mapped to whichever other parameter the preset uses (e.g. Filter Cutoff for _Sci-Fi_, or Pitch for _Power Hum_). You can change the order of the columns by unchecking all of the column boxes, and then re-checking them in your desired order.
+However, **if you use a preset Style, the ordering of the columns matters**. All of the preset Styles use the first (left-most) column in your dataset as the Time mapping. The second column is mapped to whichever other parameter the preset uses (e.g. Filter Cutoff for _Sci-Fi_, or Pitch for _Power Hum_). You can change the order of the columns by unchecking all of the column boxes, and then re-checking them in your desired order. If your dataset has only one column, the preset Styles map it to the other parameter and use the row order as Time, so the values play evenly spaced from first row to last.
 
 <small>
   :octicons-alert-16:
@@ -84,7 +84,7 @@ Each layer needs a ***Style***.
 
 **For an in-depth explanation on what Styles are and how to create your own, please visit the [User Guide](../user-guide#step-3-style).**
 
-The preset Styles for the Data Composer will only use the first two columns of your data. The first will be mapped to Time, and the second column is mapped to whichever other parameter the preset uses (e.g. Filter Cutoff for _Sci-Fi_, or Pitch for _Power Hum_).
+The preset Styles for the Data Composer will only use the first two columns of your data. The first will be mapped to Time, and the second column is mapped to whichever other parameter the preset uses (e.g. Filter Cutoff for _Sci-Fi_, or Pitch for _Power Hum_). With a single column, the row order is used as Time instead.
 
 ## Adding, Duplicating, and Deleting Layers
 You have the option to add up to 8 layers using the ***Add Layer*** button beneath your existing layers.

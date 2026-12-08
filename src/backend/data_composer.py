@@ -3,7 +3,7 @@ from pathlib import Path
 from paths import TMP_DIR, STYLE_FILES_DIR, SUGGESTED_DATA_DIR, SAMPLES_DIR
 from context import session_id_var
 from request_models import DataRequest, ComposerRefineRequest as RefineRequest, HeaderRequest, LayerRequest
-from utils import resolve_file, read_YAML_file
+from utils import resolve_file, read_YAML_file, add_row_index_time
 import numpy as np
 import pandas as pd
 from pandas.api.types import is_numeric_dtype
@@ -124,7 +124,8 @@ def validate_layer(request: LayerRequest):
     style_path = str(resolve_file(request.style_ref))
     
     style = read_YAML_file(style_path)
-    df = pd.read_csv(data_path)
+    # A style that maps columns in order can use the row number as Time, so needs one column fewer
+    df = add_row_index_time(pd.read_csv(data_path), style)
     
     response = {
         'missing_columns': [], # Columns mentioned in style but absent from data

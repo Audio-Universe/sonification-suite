@@ -196,3 +196,37 @@ def test_cleanup_old_layers_keeps_current_wav_and_removes_stale_files(
 )
 def test_is_bot(user_agent, expected):
     assert utils.is_bot(user_agent) is expected
+
+
+def test_add_row_index_time_uses_row_number_when_data_lacks_time_column():
+    style = {"map": [{"output": "time"}, {"output": "cutoff"}]}
+    frame = pd.DataFrame({"flux": [5.0, 7.0, 6.0]})
+
+    indexed = utils.add_row_index_time(frame, style)
+
+    assert indexed.columns.tolist() == ["Row", "flux"]
+    assert indexed["Row"].tolist() == [0, 1, 2]
+    assert frame.columns.tolist() == ["flux"]  # input left unchanged
+
+    # Time placed in its mapping's position
+    later = utils.add_row_index_time(frame, {"map": [{"output": "pitch"}, {"output": "time_evo"}]})
+    assert later.columns.tolist() == ["flux", "Row"]
+
+
+@pytest.mark.parametrize(
+    "style, columns",
+    [
+        # Data already has a column for every mapping
+        ({"map": [{"output": "time"}, {"output": "cutoff"}]}, {"time": [0, 1], "flux": [1.0, 2.0]}),
+        # Two columns short: still a mismatch for validation to report
+        ({"map": [{"output": "time"}, {"output": "pitch"}, {"output": "volume"}]}, {"flux": [1.0, 2.0]}),
+        # Style names its input columns
+        ({"map": [{"input": "t", "output": "time"}, {"input": "flux", "output": "cutoff"}]}, {"flux": [1.0, 2.0]}),
+        # No Time mapping
+        ({"map": [{"output": "pitch"}, {"output": "volume"}]}, {"flux": [1.0, 2.0]}),
+    ],
+)
+def test_add_row_index_time_leaves_other_data_unchanged(style, columns):
+    frame = pd.DataFrame(columns)
+
+    assert utils.add_row_index_time(frame, style) is frame

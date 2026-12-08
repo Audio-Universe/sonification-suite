@@ -17,7 +17,7 @@ from pydub import AudioSegment
 # Internal imports (from Suite)
 from paths import TMP_DIR, STYLE_FILES_DIR, SUGGESTED_DATA_DIR, SYNTHS_DIR, SAMPLES_DIR
 from context import session_id_var
-from utils import resolve_file, read_YAML_file, write_YAML_file, is_synth, write_sound_to_style, cleanup_old_layers, is_bot
+from utils import resolve_file, read_YAML_file, write_YAML_file, is_synth, write_sound_to_style, cleanup_old_layers, is_bot, add_row_index_time
 from sonification_helpers import get_source_names, preprocess_style, place_on_dome, write_mapping_table, align_time_start
 from generator_mods import GENERATOR_MODS
 from request_models import DataRequest, CustomStyleSettings, SonificationRequest, SoundInfo, VolumeRequest
@@ -179,6 +179,10 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                     df = pd.read_csv(str(data_filepath), header=0)
             else:
                     raise ValueError(f'{data_type} file type not suitable for sonification, please use .csv.')
+            
+            # Use the row number as Time if the data has no column for it (see add_row_index_time)
+            if request.soni_type == 'data_composer':
+                df = add_row_index_time(df, read_YAML_file(style_filepath))
             
             # Make all necessary edits to Style file
             style_dict = preprocess_style(style_filepath, df, request)

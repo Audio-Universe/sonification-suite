@@ -1,6 +1,6 @@
 name: "Sci-Fi"
 
-description: "Spacey strings get brighter as the values in Column 2 increase. Uses Column 1 as the time axis."
+description: "Spacey strings get brighter as the values in Column 2 increase. Uses Column 1 as the time axis, or row order if the data has only one column."
 
 generator:
   type: "sampler"

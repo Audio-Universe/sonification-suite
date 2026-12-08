@@ -1,6 +1,6 @@
 name: "Windy"
 
-description: "Static noise gets brighter as the values in Column 2 increase. Uses Column 1 as the time axis."
+description: "Static noise gets brighter as the values in Column 2 increase. Uses Column 1 as the time axis, or row order if the data has only one column."
 
 generator:
   type: "synthesizer"
