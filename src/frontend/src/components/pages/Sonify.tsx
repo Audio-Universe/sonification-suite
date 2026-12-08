@@ -629,7 +629,7 @@ export default function Sonify() {
                       </Checkbox.Label>
                     </Checkbox.Root>
                     <InfoTip
-                      content="Start every layer from the same point, keeping the spacing between each layer's own time values. Use this to overlay datasets recorded at different times. When off, layers play at their actual times on a shared time axis."
+                      content="Start every layer from the same point, while keeping intervals between each layer's time values. Works to overlay datasets recorded at different times (for example, light curves). Otherwise, layers play at their relative times on the shared timeline."
                       positioning={{ placement: "right" }}
                       contentProps={{ maxW: "300px" }}
                     />
@@ -647,7 +647,7 @@ export default function Sonify() {
                       </Checkbox.Label>
                     </Checkbox.Root>
                     <InfoTip
-                      content="Play only the stretch of time where every layer has data, from the last layer to start to the first to finish, fitted to the duration. Data outside it is not heard. Combine with Align start times to overlay layers over the shortest layer's span."
+                      content="Play only the stretch of time where all layers have data, from the last layer to start to the first one to finish, scaled across the duration. Data outside this range goes unheard. Combine with 'Align start times' to overlay layers over the shortest layer and truncate them once it's done."
                       positioning={{ placement: "right" }}
                       contentProps={{ maxW: "300px" }}
                     />

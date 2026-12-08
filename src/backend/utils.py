@@ -137,17 +137,20 @@ def get_time_axis(style):
 
 
 def add_row_index_time(df: pd.DataFrame, style: dict) -> pd.DataFrame:
-    """ Use the row number as Time where a style maps columns in order and the data has no column for Time.
+    """ Use the row number as Time when a style maps columns in order and the data has only one column.
     
-    Styles without 'input' columns (e.g. the built-in Data Composer styles) take the data's columns in
-    the order of their mappings, so a dataset with one column fewer than the style's mappings has no
-    column for Time. Rather than failing, insert a row number column (0, 1, 2, ...) in Time's position,
-    so the data plays in row order, evenly spaced, across the sonification.
+    The built-in Data Composer styles take the data's columns in the order they are mapped, so a
+    dataset with only one column has no column for the time mapping. Rather than failing, insert a
+    row number column (0, 1, 2, ...) in Time's position, so that the data plays in row order with
+    even intervals across the sonification.
     
     Returns the data unchanged if the style names any input column, has no Time mapping, or the data
     is not exactly one column short.
     """
-    data_maps = [m for m in style['map'] if 'fixed' not in m]
+    data_maps = []
+    for m in style['map']:
+        if 'fixed' not in m:
+            data_maps.append(m)
     
     if any('input' in m for m in data_maps) or len(df.columns) != len(data_maps) - 1:
         return df

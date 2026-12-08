@@ -124,16 +124,16 @@ def generate_sonification(request: SonificationRequest, connection: Request):
 
             Loop through these steps as many times as there are layers
 
-        4. If the Data Composer 'Only play where layers overlap' option is on, limit the figure's play range
-        to the time where every layer has data
+        4. If the Data Composer 'Only play where layers overlap' option is on, limit the figure to
+        only play across the range where every layer has data
         
-        5. Loop through the Layers again, now that all are added (layers share the figure's time axis,
-        so adding a layer can move earlier ones in time):
+        5. Loop through the Layers again, now that all are added, so the common timeline used is
+        up to date when we:
 
             5.1. Write the layer's Mapping Table to CSV
             5.2. Write the layer audio to WAV so user can download individual layers
 
-        6. Write the AudioFigure to WAV in user's session directory
+        6. Write the AudioFigure output to WAV in user's session directory
 
         7. Log the 'sonification generated' event in the analytics file, and cleanup any old audio files
 
@@ -183,7 +183,7 @@ def generate_sonification(request: SonificationRequest, connection: Request):
             else:
                     raise ValueError(f'{data_type} file type not suitable for sonification, please use .csv.')
             
-            # Use the row number as Time if the data has no column for it (see add_row_index_time)
+            # Use the row number as Time if only one array provided
             uses_row_number = False
             if request.soni_type == 'data_composer':
                 indexed = add_row_index_time(df, read_YAML_file(style_filepath))
@@ -193,7 +193,7 @@ def generate_sonification(request: SonificationRequest, connection: Request):
             # Make all necessary edits to Style file
             style_dict = preprocess_style(style_filepath, df, request)
             
-            # Optionally start every Data Composer layer from the same point in time
+            # Optionally, shift all sonifications to start at the same time
             if request.soni_type == 'data_composer' and request.align_start:
                 df = align_time_start(df, style_dict)
             
@@ -255,8 +255,8 @@ def generate_sonification(request: SonificationRequest, connection: Request):
 
             if len(request.layers) > 1:
                 # Save individual layers so users can download them if desired.
-                # Look the layer up from the figure rather than keeping the object sonify()
-                # returned: the figure re-builds a layer when the shared time axis changes
+                # Look the layer up from the figure rather than the object sonify()
+                # returned as the figure re-builds a layer when the timeline changes
                 soni = fig.sonifications[f'sonification_{i}']
                 soni.render(progress=False)
                 layer_name = f'layer_{i}.wav'
@@ -1089,7 +1089,7 @@ def format_style(settings: CustomStyleSettings):
                 # Swap time for time_evo if using Objects
                 m['output'] = 'time_evo'
             else:
-                # Events span the full duration; STRAUSS ring-out lets the last ones play out
+                # New STRAUSS ring-out lets the last events play
                 m['input_range'] = ['0%', '100%']
                 
         elif m['output'] == 'pitch':

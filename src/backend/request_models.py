@@ -43,8 +43,8 @@ class SonificationRequest(BaseModel):
     system: Literal['mono', 'stereo', '5.1', '7.1']
     data_name: str
     observer: Optional[dict]
-    align_start: bool = False  # Data Composer: shift each layer's time values to start from 0
-    overlap_only: bool = False  # Data Composer: play only the time range where every layer has data
+    align_start: bool = False
+    overlap_only: bool = False
     
 class VolumeRequest(BaseModel):
     volumes: list[float]

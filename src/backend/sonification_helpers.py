@@ -45,10 +45,10 @@ def preprocess_style(style_filepath: Path, df: pd.DataFrame, request: Sonificati
     return style_dict
 
 def align_time_start(df: pd.DataFrame, style_dict: dict) -> pd.DataFrame:
-    """Shift a layer's time column so its earliest value is 0, keeping the intervals between values.
+    """Shift a layer's starting time so its earliest value is 0, keeping intervals the same.
     
     Used by Data Composer's 'Align start times' option, so layers recorded at different times
-    all start together on the shared time axis. Data with no time mapping is returned unchanged.
+    start together on the shared time axis. Data with no time mapping is unchanged.
     """
     time_axis = get_time_axis(style_dict)
     if time_axis is None:

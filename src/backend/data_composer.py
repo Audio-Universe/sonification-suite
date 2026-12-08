@@ -124,7 +124,7 @@ def validate_layer(request: LayerRequest):
     style_path = str(resolve_file(request.style_ref))
     
     style = read_YAML_file(style_path)
-    # A style that maps columns in order can use the row number as Time, so needs one column fewer
+    # Can use the row number as Time if the data has only one column
     df = add_row_index_time(pd.read_csv(data_path), style)
     
     response = {
