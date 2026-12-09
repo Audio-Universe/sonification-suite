@@ -231,7 +231,7 @@ export default function Constellations() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Try our Google Colab tool to create an audio-visual Constellation →
+                    Try the Google Colab tool to create an audio-visual Constellation →
                   </Link>
                 </Alert.Title>
               </Alert.Content>
