@@ -43,14 +43,15 @@ TESS_PIPELINE_RANK = {
     "TESS-SPOC": 1,
 }
 
+SEARCH_TIMEOUT = 45
+
 logging.basicConfig(level=logging.INFO)
 LOG = logging.getLogger(__name__)
-
 
 def run_lightkurve_search(idents, authors, cancel_event: threading.Event):
     
     # Set a timeout on MAST requests
-    Observations.TIMEOUT = 30 
+    Observations.TIMEOUT = SEARCH_TIMEOUT
 
     results_metadata = []
 
@@ -75,7 +76,8 @@ def run_lightkurve_search(idents, authors, cancel_event: threading.Event):
             continue
 
         if cancel_event.is_set():
-            LOG.warning(f'Search cancelled after {idents.index(ident)+1} lightkurve query')
+            n_queries = idents.index(ident)+1
+            LOG.warning(f'Search cancelled after {n_queries} lightkurve quer{'y' if n_queries == 1 else 'ies'}')
             return None
 
         for row in search_result.table:
@@ -146,7 +148,13 @@ async def search_lightcurves(query: StarQuery, request: Request):
     - Returns: JSON object containing a list of results
     """
     
-    idents, ra, dec = get_identifiers(query)
+    # First, query SIMBAD to get indentifiers and position of the star
+    try:
+        idents, ra, dec = get_identifiers(query)
+        LOG.info("idents returned")
+    except RuntimeError as e:
+        # SIMBAD is down
+        raise HTTPException(status_code=503, detail=str(e))
 
     mission_filters = query.filters['mission']
     missions = [k for k in mission_filters.keys() if mission_filters[k] == True]
@@ -184,9 +192,9 @@ async def search_lightcurves(query: StarQuery, request: Request):
         authors,
         cancel_event
     )
-
+    
     try:
-        results_metadata = await asyncio.wait_for(task, timeout=30)
+        results_metadata = await asyncio.wait_for(task, timeout=SEARCH_TIMEOUT)
 
         if results_metadata is None:
             raise HTTPException(status_code=499, detail='Search cancelled')
@@ -200,7 +208,6 @@ async def search_lightcurves(query: StarQuery, request: Request):
         raise HTTPException(status_code=408, detail=f"Search for {query.star_name} timed out")
 
 
-
 def get_identifiers(query: StarQuery):
     """
     Query SIMBAD for identifiers that are usable in Lightkurve:
@@ -208,16 +215,19 @@ def get_identifiers(query: StarQuery):
     Filter this according to user-provided filters.
     """
     try:
-        # Get RA/Dec in case we need it later to position the object on Dome
-        result = Simbad.query_object(query.star_name)
+        # Currently using Harvard mirror (switch back to Strasbourg when service resumes)
+        simbad = Simbad(simbad_server='simbad.harvard.edu')
+        
+        result = simbad.query_object(query.star_name)
         if result is None:
             return [], None, None
         
+        # Get RA/Dec in case we need it later to position the object on Dome
         ra = float(result['ra'][0])
         dec = float(result['dec'][0])
         
         # Get identifiers for lightkurve search
-        ids_table = Simbad.query_objectids(query.star_name)
+        ids_table = simbad.query_objectids(query.star_name)
         if ids_table is None:
             return [], None, None
 
@@ -238,9 +248,12 @@ def get_identifiers(query: StarQuery):
 
         return result, ra, dec
     
+    # Return error message if selected server is down 
     except Exception as e:
-        print("SIMBAD query failed:", e)
-        return [], None, None
+        LOG.exception("SIMBAD query failed")
+        raise RuntimeError(
+            "SIMBAD is currently unavailable. Please try again later."
+        ) from e
 
 def download_lightcurve(data_uri):
     """
