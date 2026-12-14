@@ -215,8 +215,9 @@ def get_identifiers(query: StarQuery):
     Filter this according to user-provided filters.
     """
     try:
-        # Currently using Harvard mirror (switch back to Strasbourg when service resumes)
-        simbad = Simbad(simbad_server='simbad.harvard.edu')
+        # Use fastest (available) SIMBAD mirror
+        # Note: as of 14/12/26, find_mirror only works in the most recent main branch of astroquery (astroquery-0.4.13.dev39+g6d9da2308) - this is not currently available on PyPI
+        simbad = Simbad(find_mirror=True)
         
         result = simbad.query_object(query.star_name)
         if result is None:
