@@ -77,7 +77,8 @@ def run_lightkurve_search(idents, authors, cancel_event: threading.Event):
 
         if cancel_event.is_set():
             n_queries = idents.index(ident)+1
-            LOG.warning(f'Search cancelled after {n_queries} lightkurve quer{'y' if n_queries == 1 else 'ies'}')
+            noun = 'query' if n_queries == 1 else 'queries'
+            LOG.warning(f'Search cancelled after {n_queries} lightkurve {noun}')
             return None
 
         for row in search_result.table:
