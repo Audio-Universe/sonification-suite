@@ -75,14 +75,20 @@ def test_get_identifiers_filters_simbad_results(monkeypatch):
             assert key == "id"
             return SimpleNamespace(tolist=lambda: ["TIC 1", "KIC 2", "HD 3"])
 
-    monkeypatch.setattr(
-        light_curves.Simbad,
-        "query_object",
-        lambda name: {"ra": [12.5], "dec": [-4.0]},
-    )
-    monkeypatch.setattr(
-        light_curves.Simbad, "query_objectids", lambda name: IdTable()
-    )
+    class FakeSimbad:
+        def __init__(self, **kwargs):
+            pass
+
+        def query_object(self, name):
+            assert name == "Example"
+            return {"ra": [12.5], "dec": [-4.0]}
+
+        def query_objectids(self, name):
+            assert name == "Example"
+            return IdTable()
+
+    monkeypatch.setattr(light_curves, "Simbad", FakeSimbad)
+
     query = StarQuery(
         star_name="Example",
         filters={"mission": {"TESS": True, "Kepler": False, "K2": False}},
