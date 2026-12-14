@@ -152,7 +152,6 @@ async def search_lightcurves(query: StarQuery, request: Request):
     # First, query SIMBAD to get indentifiers and position of the star
     try:
         idents, ra, dec = get_identifiers(query)
-        LOG.info("idents returned")
     except RuntimeError as e:
         # SIMBAD is down
         raise HTTPException(status_code=503, detail=str(e))
