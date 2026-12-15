@@ -114,9 +114,12 @@ def test_generate_sonification_builds_session_audio(
     assert calls["master_volume"] == 0.6
 
 
-@pytest.mark.parametrize("overlaps", [True, False])
+@pytest.mark.parametrize(
+    "windows, expected",
+    [([(0.0, 10.0), (5.0, 15.0)], (5.0, 10.0)), ([(0.0, 1.0), (2.0, 3.0)], None)],
+)
 def test_generate_sonification_overlap_only_limits_play_range(
-    monkeypatch, tmp_path, session_id, overlaps
+    monkeypatch, tmp_path, session_id, windows, expected
 ):
     (tmp_path / session_id).mkdir()
     data_path = tmp_path / "data.csv"
@@ -128,17 +131,17 @@ def test_generate_sonification_overlap_only_limits_play_range(
     class FakeFigure:
         def __init__(self, system):
             self.sonifications = {}
+            self.windows = {}
 
         def sonify(self, frame, **kwargs):
             name = f"sonification_{len(self.sonifications) + 1}"
+            self.windows[name] = windows[len(self.sonifications)]
             self.sonifications[name] = SimpleNamespace(
                 render=lambda progress: None, save=lambda path: path.write_bytes(b"layer")
             )
 
-        def set_play_range(self, auto):
-            calls["auto"] = auto
-            if not overlaps:
-                raise ValueError("no overlap")
+        def set_play_range(self, play_range):
+            calls["play_range"] = play_range
 
         def save(self, path, master_volume):
             path.write_bytes(b"audio")
@@ -165,14 +168,15 @@ def test_generate_sonification_overlap_only_limits_play_range(
     )
     connection = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"))
 
-    if overlaps:
+    if expected:
         assert core.generate_sonification(request, connection)["file_ref"] == "session:audio_figure.wav"
+        assert calls["play_range"] == expected
     else:
         with pytest.raises(HTTPException) as error:
             core.generate_sonification(request, connection)
         assert error.value.status_code == 400
         assert "don't overlap" in error.value.detail
-    assert calls["auto"] == "overlap"
+        assert "play_range" not in calls
 
 
 def test_generate_sonification_rejects_non_csv_layer(

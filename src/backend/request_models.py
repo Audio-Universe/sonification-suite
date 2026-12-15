@@ -45,7 +45,15 @@ class SonificationRequest(BaseModel):
     observer: Optional[dict]
     align_start: bool = False
     overlap_only: bool = False
+    ticks: bool = False
+    tick_interval: Optional[float] = None  # None chooses an interval automatically
     
+class TickIntervalRequest(BaseModel):
+    layers: list[LayerRequest]
+    duration: float
+    align_start: bool = False
+    overlap_only: bool = False
+
 class VolumeRequest(BaseModel):
     volumes: list[float]
     

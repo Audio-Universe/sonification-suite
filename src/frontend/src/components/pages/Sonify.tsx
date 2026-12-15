@@ -14,6 +14,7 @@ import SpecHelper from "../ui/sonify/SpecHelper";
 import {
   lightCurvesAPI,
   coreAPI,
+  composerAPI,
 } from "../../apiConfig";
 import { apiRequest } from "../../utils/requests";
 import {
@@ -116,6 +117,10 @@ export default function Sonify() {
   const [observerOpen, setObserverOpen] = useState(false);
   const [alignStart, setAlignStart] = useState(false);
   const [overlapOnly, setOverlapOnly] = useState(false);
+  const [ticks, setTicks] = useState(false);
+  const [tickInterval, setTickInterval] = useState("");
+  // Layers all using row order as time are ticked in percent of the way through
+  const [tickUnits, setTickUnits] = useState<"data" | "percent">("data");
   const [observerValues, setObserverValues] = useState<ObserverValues | null>(
     null,
   );
@@ -130,6 +135,43 @@ export default function Sonify() {
   const MAX_DURATION = layers.length > 2 ? 60 : 120;
 
   // Focus keyboard navigation onto audio player once sonification generated
+  // Autofill tick interval with 1 sigfig value closest to 1 per sec.
+  // Update if align start is toggled.
+ 
+  useEffect(() => {
+    if (soniType !== "data_composer") return;
+    const tickLayers = layers
+      .filter((l) => l.dataRef && l.styleRef)
+      .map((l) => ({ data_ref: l.dataRef, style_ref: l.styleRef }));
+    if (tickLayers.length === 0 || !(Number(length) > 0)) return;
+
+    const controller = new AbortController();
+    apiRequest(
+      `${composerAPI}/suggest-tick-interval/`,
+      {
+        layers: tickLayers,
+        duration: Number(length),
+        align_start: alignStart,
+        overlap_only: overlapOnly,
+      },
+      "POST",
+      { signal: controller.signal },
+    )
+      .then((response) => {
+        if (response.units) setTickUnits(response.units);
+        if (response.interval != null) {
+          setTickInterval(String(response.interval));
+        }
+      })
+      .catch(() => {
+        // Leave the field blank; a suggested interval is used on generating
+      });
+
+    return () => controller.abort();
+    // Other changes don't overwrite the interval
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alignStart]);
+
   useEffect(() => {
     if (soniReady) {
       audioRef.current?.focus();
@@ -224,6 +266,11 @@ export default function Sonify() {
       data_name: soniType === "data_composer" ? "Layers" : dataName,
       align_start: soniType === "data_composer" && alignStart,
       overlap_only: soniType === "data_composer" && overlapOnly,
+      ticks: soniType === "data_composer" && ticks,
+      tick_interval:
+        ticks && tickInterval !== "" && Number(tickInterval) > 0
+          ? Number(tickInterval)
+          : null,
       observer: observerValues
         ? {
             latitude: observerValues.latitude,
@@ -629,7 +676,7 @@ export default function Sonify() {
                       </Checkbox.Label>
                     </Checkbox.Root>
                     <InfoTip
-                      content="Start every layer from the same point, while keeping intervals between each layer's time values. Works to overlay datasets recorded at different times (for example, light curves). Otherwise, layers play at their relative times on the shared timeline."
+                      content="Start every layer at the same time, by subtracting the first time value from each layer. This still keeps the same time intervals between each layer's time values. Helps to overlay datasets recorded at different times (for example, light curves). Otherwise, layers play at their relative times on a shared timeline."
                       positioning={{ placement: "right" }}
                       contentProps={{ maxW: "300px" }}
                     />
@@ -647,10 +694,59 @@ export default function Sonify() {
                       </Checkbox.Label>
                     </Checkbox.Root>
                     <InfoTip
-                      content="Play only the stretch of time where all layers have data, from the last layer to start to the first one to finish, scaled across the duration. Data outside this range goes unheard. Combine with 'Align start times' to overlay layers over the shortest layer and truncate them once it's done."
+                      content="Play only the stretch of time where all layers have data, from the last layer to start to the first one to finish, and scaled across the overall duration. Data outside the range goes unheard (indicated in the mapping tables). Combine with 'Align start times' to overlay layers over the shortest layer and truncate them when it's done."
                       positioning={{ placement: "right" }}
                       contentProps={{ maxW: "300px" }}
                     />
+                  </HStack>
+                </VStack>
+              )}
+
+              {soniType === "data_composer" && (
+                <VStack align="start" gap={2}>
+                  <HStack>
+                    <Checkbox.Root
+                      colorPalette="teal"
+                      checked={ticks}
+                      onCheckedChange={(e) => setTicks(!!e.checked)}
+                    >
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control />
+                      <Checkbox.Label fontWeight="semibold">
+                        Audible ticks
+                      </Checkbox.Label>
+                    </Checkbox.Root>
+                    <InfoTip
+                      content="Add short, audible 'ticks' at regular steps along the time axis, like the marks on a visual plot's axis. The interval is in the same units as input time values (or percent of the duration, if every layer uses row order as time), sounding ticks at multiples of the interval. With 'Align start times' on, the interval is counted from the start of playback. The interval is filled with a number giving about one tick per second by default (or whenever 'Align start times' is toggled). Type your own to customise."
+                      positioning={{ placement: "right" }}
+                      contentProps={{ maxW: "300px" }}
+                    />
+                  </HStack>
+                  <HStack ps={6}>
+                    <Field.Root width="auto" disabled={!ticks}>
+                      <Field.Label>
+                        {tickUnits === "percent"
+                          ? "Tick interval in % of the duration"
+                          : "Tick interval in your input units"}
+                      </Field.Label>
+                      <NumberInput.Root
+                        value={tickInterval}
+                        onValueChange={(e) => setTickInterval(e.value)}
+                        inputMode="decimal"
+                        min={0}
+                        width="120px"
+                        disabled={!ticks}
+                      >
+                        <NumberInput.Input
+                          placeholder="Auto"
+                          aria-label={
+                            tickUnits === "percent"
+                              ? "Tick interval, in percent of the duration"
+                              : "Tick interval, in units of the input data used for time"
+                          }
+                        />
+                      </NumberInput.Root>
+                    </Field.Root>
                   </HStack>
                 </VStack>
               )}

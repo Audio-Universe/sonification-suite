@@ -172,3 +172,66 @@ def test_validate_layer_accepts_one_column_short_using_row_number_for_time(
         "non_numeric_columns": [],
         "insufficient_columns": None,
     }
+
+
+@pytest.mark.parametrize(
+    "align_start, overlap_only, expected",
+    [
+        # Shared range 100-160 over 10 s
+        (False, False, 6.0),
+        # Overlap 120-150
+        (False, True, 3.0),
+        # Aligned: 0-50 and 0-40
+        (True, False, 5.0),
+        (True, True, 4.0),
+    ],
+)
+def test_suggest_tick_interval_uses_range_that_will_play(
+    monkeypatch, tmp_path, align_start, overlap_only, expected
+):
+    from request_models import TickIntervalRequest
+
+    pd.DataFrame({"time": [100.0, 150.0], "flux": [1.0, 2.0]}).to_csv(tmp_path / "a.csv", index=False)
+    pd.DataFrame({"time": [120.0, 160.0, 130.0], "flux": [1.0, 2.0, 3.0]}).to_csv(tmp_path / "b.csv", index=False)
+    pd.DataFrame({"flux": [1.0, 2.0, 3.0]}).to_csv(tmp_path / "rows.csv", index=False)
+    (tmp_path / "style.yml").write_text("map:\n  - output: time\n  - output: cutoff\n")
+    monkeypatch.setattr(data_composer, "resolve_file", lambda ref: tmp_path / ref)
+
+    result = data_composer.suggest_ticks(
+        TickIntervalRequest(
+            layers=[
+                LayerRequest(data_ref="a.csv", style_ref="style.yml"),
+                LayerRequest(data_ref="b.csv", style_ref="style.yml"),
+                # Row-numbered layers are stretched to fit, so don't set the range
+                LayerRequest(data_ref="rows.csv", style_ref="style.yml"),
+            ],
+            duration=10,
+            align_start=align_start,
+            overlap_only=overlap_only,
+        )
+    )
+
+    assert result["interval"] == pytest.approx(expected)
+    assert result["units"] == "data"
+
+
+def test_suggest_tick_interval_in_percent_when_every_layer_uses_row_order(monkeypatch, tmp_path):
+    from request_models import TickIntervalRequest
+
+    pd.DataFrame({"flux": range(51)}).to_csv(tmp_path / "rows.csv", index=False)
+    pd.DataFrame({"flux": range(11)}).to_csv(tmp_path / "short.csv", index=False)
+    (tmp_path / "style.yml").write_text("map:\n  - output: time\n  - output: cutoff\n")
+    monkeypatch.setattr(data_composer, "resolve_file", lambda ref: tmp_path / ref)
+
+    result = data_composer.suggest_ticks(
+        TickIntervalRequest(
+            layers=[
+                LayerRequest(data_ref="short.csv", style_ref="style.yml"),
+                LayerRequest(data_ref="rows.csv", style_ref="style.yml"),
+            ],
+            duration=10,
+        )
+    )
+
+    # 0-100% over 10 s
+    assert result == {"interval": 10.0, "units": "percent"}

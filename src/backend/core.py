@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Cookie, Response
 from fastapi.responses import FileResponse
 from pathlib import Path
 from strauss import AudioFigure
+from strauss.utilities import peak_to_int32, write_audio
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -18,7 +19,7 @@ from pydub import AudioSegment
 from paths import TMP_DIR, STYLE_FILES_DIR, SUGGESTED_DATA_DIR, SYNTHS_DIR, SAMPLES_DIR
 from context import session_id_var
 from utils import resolve_file, read_YAML_file, write_YAML_file, is_synth, write_sound_to_style, cleanup_old_layers, is_bot, add_row_index_time
-from sonification_helpers import get_source_names, preprocess_style, place_on_dome, write_mapping_table, align_time_start
+from sonification_helpers import get_source_names, preprocess_style, place_on_dome, write_mapping_table, align_time_start, add_ticks, composer_play_range
 from generator_mods import GENERATOR_MODS
 from request_models import DataRequest, CustomStyleSettings, SonificationRequest, SoundInfo, VolumeRequest
 from inputs_outputs import INPUTS, OUTPUTS
@@ -124,8 +125,9 @@ def generate_sonification(request: SonificationRequest, connection: Request):
 
             Loop through these steps as many times as there are layers
 
-        4. If the Data Composer 'Only play where layers overlap' option is on, limit the figure to
-        only play across the range where every layer has data
+        4. For Data Composer, set the time range played from the layers with time values (or only
+        where every layer has data, if 'Only play where layers overlap' is on). If 'Audible ticks' is on, add ticks
+        across the play range
         
         5. Loop through the Layers again, now that all are added, so the common timeline used is
         up to date when we:
@@ -165,7 +167,7 @@ def generate_sonification(request: SonificationRequest, connection: Request):
     
     # Initialise AudioFigure
     fig = AudioFigure(system=request.system)
-    built_layers = []  # (layer number, style dict, data) for each layer added
+    built_layers = []  # (layer number, style dict, data, uses row number) for each layer added
 
     for i, layer in enumerate(request.layers, start=1):
         
@@ -223,7 +225,7 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                 # Set initial volume if not 1 (default)
                 fig.set_level(name=f'sonification_{i}', level=layer.volume)
 
-            built_layers.append((i, style_dict, df))
+            built_layers.append((i, style_dict, df, uses_row_number))
 
         except HTTPException:
             raise
@@ -235,20 +237,40 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                 detail="Error generating sonification. If error persists, please try again with different Style settings."
             )
 
-    # Optionally play only the stretch of time where every Data Composer layer has data
-    if request.soni_type == 'data_composer' and request.overlap_only and len(built_layers) > 1:
+    # Set the stretch of the shared time axis played from the layers with time values, so layers
+    # stretched over the duration by row number don't count (STRAUSS counts the first layer's
+    # row numbers otherwise). Optionally play only where every layer has data
+    if request.soni_type == 'data_composer':
         try:
-            fig.set_play_range(auto='overlap')
+            play_range = composer_play_range(
+                [tuple(fig.windows[f'sonification_{i}']) for i, _, _, rows in built_layers
+                 if not rows and fig.windows.get(f'sonification_{i}') is not None
+                and np.all(np.isfinite(fig.windows[f'sonification_{i}']))],
+                [len(df) for _, _, df, rows in built_layers if rows],
+                request.overlap_only,
+            )
         except ValueError:
             raise HTTPException(
                 status_code=400,
                 detail="These layers don't overlap in time, so there is nothing to play with 'Only play where layers overlap'. "
                        "Try 'Align start times', or turn off the overlap option."
             )
+        if play_range is not None:
+            fig.set_play_range(play_range)
     
+    # Optionally add audible ticks along the time axis, like tick marks on a plot
+    if request.soni_type == 'data_composer' and request.ticks:
+        try:
+            # Aligned layers' time values are offsets from their start, so count ticks from the
+            # start of playback; otherwise mark round values of the data's own time units
+            units = 'start' if request.align_start else 'data'
+            add_ticks(fig, request.tick_interval, units)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
     # Write per-layer outputs only once every layer is added: layers share the figure's
     # time axis, so each new layer can change where earlier ones sit in time
-    for i, style_dict, df in built_layers:
+    for i, style_dict, df, _ in built_layers:
         try:
             # Write the Mapping Table to CSV in user's session directory
             write_mapping_table(fig, style_dict, request.soni_type, request.observer, df, i, session_dir)
@@ -276,6 +298,12 @@ def generate_sonification(request: SonificationRequest, connection: Request):
     # Set master volume to maximum of all layer volumes
     master_volume = max([layer.volume for layer in request.layers])
     fig.save(filepath, master_volume=master_volume)
+
+    ticks_path = session_dir / 'ticks.wav'
+    ticks_path.unlink(missing_ok=True)
+    if request.soni_type == 'data_composer' and request.ticks and len(request.layers) > 1:
+        # Save the ticks alone, so they stay in when layer volumes are re-mixed
+        write_audio(ticks_path, fig.samprate, peak_to_int32(fig._make_ticks()), master_volume=fig.ticks['level'])
     
     log_event(session_id=session_id, ip=connection.client.host, event='sonification_generated', sonification_type=request.soni_type)
     cleanup_old_layers(session_id, len(request.layers))
@@ -499,6 +527,11 @@ def mix_layer_volumes(request: VolumeRequest):
         adjusted = layer_audio + gain_db -headroom # Add 5db headroom to avoid clipping
         
         master = master.overlay(adjusted)
+
+    ticks_path = session_dir / 'ticks.wav'
+    if not is_single_layer and ticks_path.exists():
+        # Ticks keep their level whatever the layer volumes
+        master = master.overlay(AudioSegment.from_wav(ticks_path) - 5.0)
 
     master_path = session_dir / "audio_figure_mixed.wav"
     master.export(master_path, format='wav')
