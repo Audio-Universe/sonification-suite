@@ -848,6 +848,12 @@ def get_inputs(file_ref: str, soni_type: str):
 
 @router.get('/get-outputs/')
 def get_outputs():
+    """Return the available sonification output variables.
+
+    Returns:
+        list[dict]: Output variables containing their display name, description,
+        and data key.
+    """
     return [
         {'name': v['name'], 'desc': v['desc'], 'key': k}
         for k, v in OUTPUTS.items()
@@ -856,7 +862,20 @@ def get_outputs():
 
 @router.get('/suggested-data/{soni_type}/')
 def get_suggested(soni_type: str):
+    """Return the suggested datasets for a sonification type.
 
+    Args:
+        soni_type (str): The sonification type whose suggested datasets should
+            be returned.
+
+    Raises:
+        HTTPException: 404 - If no suggested-data directory exists for the
+            requested sonification type.
+
+    Returns:
+        list[dict]: Suggested datasets containing their name, description,
+        coordinates, file reference, and category.
+    """
     data_dir = SUGGESTED_DATA_DIR / soni_type
     
     if not data_dir.exists():
@@ -895,6 +914,19 @@ def get_suggested(soni_type: str):
 
 @router.get('/styles/{soni_type}')
 def get_styles(soni_type: str):
+    """Return the available styles for a sonification type.
+
+    Args:
+        soni_type (str): The sonification type whose styles should be returned.
+
+    Raises:
+        HTTPException: 404 - If no style directory exists for the requested
+            sonification type.
+
+    Returns:
+        list[dict]: Available styles containing their name, description, and
+        file reference.
+    """
 
     styles_dir = STYLE_FILES_DIR / soni_type
     if not styles_dir.exists():
@@ -959,10 +991,23 @@ def get_sounds():
 
 @router.get('/sound_info/')
 def get_sound_info():
+    """Return information about the available synthesizers and samples.
+
+    Returns:
+        list[SoundInfo]: Available sounds and their supported capabilities.
+    """
     return get_sounds()
 
 @router.post('/preview-style-settings/')
 def preview_style_settings(request: DataRequest):
+    """Generate a short audio preview for a style file.
+
+    Args:
+        request (DataRequest): The request containing the style file reference.
+
+    Returns:
+        dict: A file reference for the generated preview audio.
+    """
 
     # Resolve style ref to path and swap sound name for full filepath
     style_path = resolve_file(request.file_ref)
@@ -1082,6 +1127,15 @@ def format_style(settings: CustomStyleSettings):
 
 @router.post("/convert-style-to-settings/")
 def convert_style_to_settings(request: DataRequest):
+    """Convert a style file back into frontend style settings.
+
+    Args:
+        request (DataRequest): The request containing the style file reference.
+
+    Returns:
+        dict: The style settings, including data mode, sound name, mappings,
+        notes, and metadata.
+    """
     
     style_path = str(resolve_file(request.file_ref))
     style: dict = read_YAML_file(style_path)
@@ -1098,6 +1152,23 @@ def convert_style_to_settings(request: DataRequest):
 
 @router.post("/upload-style/")
 async def upload_style(file: UploadFile = File(...), request: Request = None):
+    """Upload a user-provided YAML style file.
+
+    Args:
+        file (UploadFile): The user-uploaded YAML style file.
+        request (Request, optional): The HTTP connection used to log upload
+            details.
+
+    Returns:
+        dict: The stored file reference, style name, and style description.
+
+    Raises:
+        HTTPException: 400 - If the filename has multiple extensions, the file
+            is empty or too large.
+        HTTPException: 415 - If the file is not YAML, is not valid UTF-8, or
+            contains invalid YAML.
+        HTTPException: 429 - If the session's upload quota has been exceeded.
+    """
 
     ip = request.client.host
     session_id = session_id_var.get()

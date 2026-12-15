@@ -143,7 +143,10 @@ def sort_key(row):
 @router.post('/search-lightcurves/')
 async def search_lightcurves(query: StarQuery, request: Request):
     """
-    Search lightcurves in the lightkurve package, given the name of a star.
+    Search for available light curves, given the name of a star.
+    
+    This first queries SIMBAD to get any TIC, KIC, or EPIC identifiers for the star, 
+    as using these in lightkurve is quicker than just passing it the star's name.
 
     - **query**: The query, containing the star name as a string
     - Returns: JSON object containing a list of results
@@ -368,6 +371,14 @@ def select_lightcurve(request: DownloadRequest):
 
 @router.post('/get-range-and-nans/')
 def get_range(request: DataRequest):
+    """Return the time range and NaN status of a light curve.
+
+    Args:
+        request (DataRequest): The request containing the light curve file reference.
+
+    Returns:
+        dict: The minimum and maximum time values, and whether flux contains NaNs.
+    """
 
     filepath = str(resolve_file(request.file_ref))
 
@@ -426,6 +437,15 @@ def refine_light_curve(request: RefineRequest):
 
 @router.post('/preview-refined/')
 def preview_refined(request: RefineRequest):
+    """Preview the result of refining a light curve.
+
+    Args:
+        request (RefineRequest): Refinement settings for the time range, smoothing,
+            and NaN handling.
+
+    Returns:
+        dict: A base64 plot image and whether NaNs remain after trimming.
+    """
 
     refined, nans_after_trim = refine_light_curve(request)
        
@@ -437,6 +457,15 @@ def preview_refined(request: RefineRequest):
 
 @router.post('/save-refined/')
 def save_refined(request: RefineRequest):
+    """Apply light curve refinement settings and save the resulting CSV.
+
+    Args:
+        request (RefineRequest): Refinement settings for the time range, smoothing,
+            and NaN handling.
+
+    Returns:
+        dict: A file reference for the refined CSV.
+    """
     
     df, _ = refine_light_curve(request)
  

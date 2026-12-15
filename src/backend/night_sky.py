@@ -138,6 +138,15 @@ def position_observer(lat, lon, date_time):
 
 @router.post('/get-stars/')
 def get_star_data(request: NightSkyRequest):
+    """Generate a night-sky dataset for an observer location, time, and orientation.
+
+    Args:
+        request (NightSkyRequest): Observer coordinates, facing direction, and
+            observation date and time.
+
+    Returns:
+        dict: A file reference for the generated night-sky CSV.
+    """
 
     # Position observer
     position = position_observer(request.latitude, request.longitude, request.date_time)
@@ -188,6 +197,14 @@ def get_star_data(request: NightSkyRequest):
 
 @router.post('/refine-stars/')
 def refine_stars(request: MagRequest):
+    """Filter a night-sky dataset by apparent magnitude.
+
+    Args:
+        request (MagRequest): The magnitude limit and source data file reference.
+
+    Returns:
+        dict: A file reference for the refined CSV.
+    """
 
     parent_file = resolve_file(request.file_ref)
 
@@ -258,6 +275,17 @@ def plot_and_format_stars(df: pd.DataFrame):
 
 @router.post('/plot/')
 def plot_star_data(request: DataRequest):
+    """Create a plot of a night-sky dataset.
+
+    Args:
+        request (DataRequest): The request containing the night-sky CSV file reference.
+
+    Raises:
+        HTTPException: 400 - If the data file is not in CSV format.
+
+    Returns:
+        dict: The plot encoded as a base64 SVG string.
+    """
 
     data_filepath = str(resolve_file(request.file_ref))
 

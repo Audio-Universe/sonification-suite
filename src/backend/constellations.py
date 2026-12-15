@@ -126,6 +126,17 @@ def get_constellation(pattern_name: str, stick_figure: bool = True) -> pd.DataFr
 
 @router.post("/plot/")
 async def plot_csv(data: DataRequest):
+    """Create a plot of a constellation or imported constellation data.
+
+    Args:
+        data (DataRequest): The request containing the constellation CSV file reference.
+
+    Raises:
+        HTTPException: 400 - If the data file is not in CSV format.
+
+    Returns:
+        dict: The plot encoded as a base64 SVG string.
+    """
     # Plotting endpoint used by the final 'Sonify' page
 
     data_filepath = str(resolve_file(data.file_ref))
@@ -317,6 +328,14 @@ async def list_patterns():
 
 @router.post("/get-plotting-data/")
 async def get_plotting_data(request: ConstellationRequest):
+    """Return the stars and connecting lines needed for constellation plotting.
+
+    Args:
+        request (ConstellationRequest): A constellation name or imported data reference.
+
+    Returns:
+        dict: Lists of star positions and connecting line pairs.
+    """
     
     if request.file_ref:
         # It's an imported constellation (user has re-uploaded a dataset from the Suite)
@@ -354,6 +373,17 @@ async def get_plotting_data(request: ConstellationRequest):
 
 @router.post("/get-and-plot/")
 async def plot_constellation(request: ConstellationRequest):
+    """Build constellation star data and create a preview plot.
+
+    Args:
+        request (ConstellationRequest): Constellation selection and plotting settings.
+
+    Raises:
+        HTTPException: 400 - If no stars are available to plot.
+
+    Returns:
+        dict: The plot encoded as a base64 SVG string.
+    """
     
     try:
         # Get star data from either file_ref (if using imported data) or pattern name (if using a dataset from the Suite)
@@ -381,6 +411,14 @@ async def plot_constellation(request: ConstellationRequest):
 
 @router.post("/get-max-magnitude/")
 async def get_magnitude(request: ConstellationRequest):
+    """Return the faintest magnitude among the selected constellation stars.
+
+    Args:
+        request (ConstellationRequest): Constellation selection and star count.
+
+    Returns:
+        dict: The maximum magnitude of the selected stars.
+    """
 
     # get and sort constellation stars
     stars_sorted = get_constellation(request.name)
@@ -396,6 +434,14 @@ async def get_magnitude(request: ConstellationRequest):
 
 @router.post("/get-n-stars/")
 async def get_n_stars(request: NStarsRequest):
+    """Count constellation stars brighter than a magnitude limit.
+
+    Args:
+        request (NStarsRequest): The constellation name and maximum magnitude.
+
+    Returns:
+        dict: The number of stars meeting the magnitude limit.
+    """
 
     # sort by brightness (smaller magnitude = brighter)
     stars_sorted = get_constellation(request.name)
@@ -436,6 +482,15 @@ def constellation_center(df: pd.DataFrame):
 
 @router.post("/save-refined/")
 async def save_refined(request: ConstellationRequest):
+    """Save a refined constellation or asterism dataset.
+
+    Args:
+        request (ConstellationRequest): Data source, star limit, figure mode, and
+            optional custom star order.
+
+    Returns:
+        dict: The saved data file reference and constellation centre coordinates.
+    """
 
     # Get constellation/asterism stars
     if request.file_ref:

@@ -15,6 +15,14 @@ router = APIRouter(prefix='/data-composer')
 
 @router.post('/get-columns/')
 def get_columns(request: DataRequest):
+    """Return column metadata for an uploaded CSV file.
+
+    Args:
+        request (DataRequest): The request containing the CSV file reference.
+
+    Returns:
+        dict: Column names, NaN counts, uniqueness flags, and total row count.
+    """
     
     filepath = str(resolve_file(request.file_ref))
     
@@ -35,6 +43,14 @@ def get_columns(request: DataRequest):
 
 @router.post('/set-header/')
 def set_header(request: HeaderRequest):
+    """Set or generate CSV column headers and return invalid columns.
+
+    Args:
+        request (HeaderRequest): The CSV file reference and whether it has headers.
+
+    Returns:
+        dict: Names of columns that contain NaN values.
+    """
     
     filepath = str(resolve_file(request.file_ref))
     df = pd.read_csv(filepath, header=0 if request.has_header else None)
@@ -92,6 +108,14 @@ def refine_data(request: RefineRequest):
 
 @router.post('/preview-refined/')
 def preview_refined(request: RefineRequest):
+    """Return a preview of refined Data Composer data.
+
+    Args:
+        request (RefineRequest): Columns, row range, and NaN handling settings.
+
+    Returns:
+        dict: A list of preview rows with NaNs represented as None.
+    """
     
     df = refine_data(request)
     preview = df.head(request.n_preview_rows)
@@ -104,6 +128,14 @@ def preview_refined(request: RefineRequest):
     
 @router.post('/save-refined/')
 def save_refined(request: RefineRequest):
+    """Apply Data Composer refinement settings and save the resulting CSV.
+
+    Args:
+        request (RefineRequest): Columns, row range, and NaN handling settings.
+
+    Returns:
+        dict: A file reference for the refined CSV.
+    """
     
     df = refine_data(request)
 
@@ -119,6 +151,14 @@ def save_refined(request: RefineRequest):
 
 @router.post('/validate-layer/')
 def validate_layer(request: LayerRequest):
+    """Validate that a data file and style are compatible for a Data Composer layer.
+
+    Args:
+        request (LayerRequest): The data and style file references.
+
+    Returns:
+        dict: Missing, non-numeric, and insufficient column information.
+    """
     
     data_path = str(resolve_file(request.data_ref))
     style_path = str(resolve_file(request.style_ref))
