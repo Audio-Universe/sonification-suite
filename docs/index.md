@@ -16,7 +16,7 @@ An accessible platform for transforming datasets into tangible audio representat
 
     Explore the technical architecture, installation instructions, or learn how to extend the Suite with new sonification types.
 
-    [Explore the System Architecture](developer-guide/architecture.md)
+    [Explore the Developer Guide](developer-guide/developer-guide.md)
 
 -   :material-information-outline: **Background & Credits**
 

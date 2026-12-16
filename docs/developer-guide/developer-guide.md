@@ -2,9 +2,10 @@
 
 These pages describe the internal architecture of the Suite, including local installation instructions, backend/frontend structure, and API documentation.
 
-The aim of this section is to provide a holistic overview of the code and the inner workings of the app, such that anyone could build an extension of the Suite into a domain other than astronomy.
+The aim of this section is to provide a holistic overview of the code and the inner workings of the app, such that anyone could add new sonification types to their own version of the Suite.
 
 - [System Architecture](architecture.md)
 - [API Reference](api-reference.md)
-- [Installation](installation.md)
+- [API Integration Guide](api-integration-guide.md)
+- [Local Installation](installation.md)
 - [Building Extensions](extensions.md)

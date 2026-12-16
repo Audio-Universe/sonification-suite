@@ -19,6 +19,7 @@ nav:
     - Installation: developer-guide/installation.md
     - Architecture: developer-guide/architecture.md
     - API Reference: developer-guide/api-reference.md
+    - API Integration Guide: developer-guide/api-integration-guide.md
     - Building Extensions: developer-guide/building-extensions.md
 
 markdown_extensions:
