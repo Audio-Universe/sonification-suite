@@ -11,17 +11,14 @@ import PageContainer from "../ui/PageContainer";
 import ErrorMsg from "../ui/ErrorMsg";
 import { InfoTip } from "../ui/ToggleTip";
 import SpecHelper from "../ui/sonify/SpecHelper";
-import {
-  lightCurvesAPI,
-  coreAPI,
-  composerAPI,
-} from "../../apiConfig";
+import { lightCurvesAPI, coreAPI, composerAPI } from "../../apiConfig";
 import { apiRequest } from "../../utils/requests";
 import {
   Box,
   ActionBar,
   Button,
   Checkbox,
+  Collapsible,
   createListCollection,
   CloseButton,
   Dialog,
@@ -47,6 +44,7 @@ import {
   LuSlidersVertical,
   LuRotateCcw,
   LuChartSpline,
+  LuChevronDown,
 } from "react-icons/lu";
 import { plotData } from "../../utils/plot";
 import ObserverSetup, {
@@ -118,8 +116,9 @@ export default function Sonify() {
   const [alignStart, setAlignStart] = useState(false);
   const [overlapOnly, setOverlapOnly] = useState(false);
   const [ticks, setTicks] = useState(false);
+  const [ringOut, setRingOut] = useState(true);
   const [tickInterval, setTickInterval] = useState("");
-  // Layers all using row order as time are ticked in percent of the way through
+  // Tick along in percentages if no layers have explicit time values
   const [tickUnits, setTickUnits] = useState<"data" | "percent">("data");
   const [observerValues, setObserverValues] = useState<ObserverValues | null>(
     null,
@@ -137,7 +136,7 @@ export default function Sonify() {
   // Focus keyboard navigation onto audio player once sonification generated
   // Autofill tick interval with 1 sigfig value closest to 1 per sec.
   // Update if align start is toggled.
- 
+
   useEffect(() => {
     if (soniType !== "data_composer") return;
     const tickLayers = layers
@@ -271,6 +270,7 @@ export default function Sonify() {
         ticks && tickInterval !== "" && Number(tickInterval) > 0
           ? Number(tickInterval)
           : null,
+      ring_out: ringOut,
       observer: observerValues
         ? {
             latitude: observerValues.latitude,
@@ -681,75 +681,115 @@ export default function Sonify() {
                       contentProps={{ maxW: "300px" }}
                     />
                   </HStack>
-                  <HStack>
-                    <Checkbox.Root
-                      colorPalette="teal"
-                      checked={overlapOnly}
-                      onCheckedChange={(e) => setOverlapOnly(!!e.checked)}
-                    >
-                      <Checkbox.HiddenInput />
-                      <Checkbox.Control />
-                      <Checkbox.Label fontWeight="semibold">
-                        Only play where layers overlap
-                      </Checkbox.Label>
-                    </Checkbox.Root>
-                    <InfoTip
-                      content="Play only the stretch of time where all layers have data, from the last layer to start to the first one to finish, and scaled across the overall duration. Data outside the range goes unheard (indicated in the mapping tables). Combine with 'Align start times' to overlay layers over the shortest layer and truncate them when it's done."
-                      positioning={{ placement: "right" }}
-                      contentProps={{ maxW: "300px" }}
-                    />
-                  </HStack>
                 </VStack>
               )}
 
-              {soniType === "data_composer" && (
-                <VStack align="start" gap={2}>
-                  <HStack>
-                    <Checkbox.Root
-                      colorPalette="teal"
-                      checked={ticks}
-                      onCheckedChange={(e) => setTicks(!!e.checked)}
+              <Collapsible.Root>
+                <Collapsible.Trigger asChild>
+                  <Button variant="ghost" size="sm" colorPalette="teal" px={1}>
+                    Advanced Settings
+                    <Collapsible.Indicator
+                      transition="transform 0.2s"
+                      _open={{ transform: "rotate(180deg)" }}
                     >
-                      <Checkbox.HiddenInput />
-                      <Checkbox.Control />
-                      <Checkbox.Label fontWeight="semibold">
-                        Audible ticks
-                      </Checkbox.Label>
-                    </Checkbox.Root>
-                    <InfoTip
-                      content="Add short, audible 'ticks' at regular steps along the time axis, like the marks on a visual plot's axis. The interval is in the same units as input time values (or percent of the duration, if every layer uses row order as time), sounding ticks at multiples of the interval. With 'Align start times' on, the interval is counted from the start of playback. The interval is filled with a number giving about one tick per second by default (or whenever 'Align start times' is toggled). Type your own to customise."
-                      positioning={{ placement: "right" }}
-                      contentProps={{ maxW: "300px" }}
-                    />
-                  </HStack>
-                  <HStack ps={6}>
-                    <Field.Root width="auto" disabled={!ticks}>
-                      <Field.Label>
-                        {tickUnits === "percent"
-                          ? "Tick interval in % of the duration"
-                          : "Tick interval in your input units"}
-                      </Field.Label>
-                      <NumberInput.Root
-                        value={tickInterval}
-                        onValueChange={(e) => setTickInterval(e.value)}
-                        inputMode="decimal"
-                        min={0}
-                        width="120px"
-                        disabled={!ticks}
+                      <LuChevronDown />
+                    </Collapsible.Indicator>
+                  </Button>
+                </Collapsible.Trigger>
+                <Collapsible.Content>
+                  <VStack align="start" gap={2} pt={2}>
+                    <HStack>
+                      <Checkbox.Root
+                        colorPalette="teal"
+                        checked={ringOut}
+                        onCheckedChange={(e) => setRingOut(!!e.checked)}
                       >
-                        <NumberInput.Input
-                          placeholder="Auto"
-                          aria-label={
-                            tickUnits === "percent"
-                              ? "Tick interval, in percent of the duration"
-                              : "Tick interval, in units of the input data used for time"
-                          }
-                        />
-                      </NumberInput.Root>
-                    </Field.Root>
-                  </HStack>
-                </VStack>
-              )}
+                        <Checkbox.HiddenInput />
+                        <Checkbox.Control />
+                        <Checkbox.Label fontWeight="semibold">
+                          Let sounds ring out
+                        </Checkbox.Label>
+                      </Checkbox.Root>
+                      <InfoTip
+                        content="Let sounds 'ring out' beyond the end of the sonified
+                        duration for up to 10 seconds, preventing sounds being cut off. In particular, generating without 'ring out' cuts off the final source the moment it sounds. When on, the sound file can be longer than the requested duration"
+                        positioning={{ placement: "right" }}
+                        contentProps={{ maxW: "300px" }}
+                      />
+                    </HStack>
+                    {soniType === "data_composer" && layers.length > 1 && (
+                      <>
+                        <HStack>
+                          <Checkbox.Root
+                            colorPalette="teal"
+                            checked={overlapOnly}
+                            onCheckedChange={(e) => setOverlapOnly(!!e.checked)}
+                          >
+                            <Checkbox.HiddenInput />
+                            <Checkbox.Control />
+                            <Checkbox.Label fontWeight="semibold">
+                              Only play where layers overlap
+                            </Checkbox.Label>
+                          </Checkbox.Root>
+                          <InfoTip
+                            content="Play only the stretch of time where all layers have data, from the last layer to start to the first one to finish, and scaled across the overall duration. Data outside the range goes unheard (indicated in the mapping tables). Combine with 'Align start times' to overlay layers over the shortest layer and truncate them when it's done."
+                            positioning={{ placement: "right" }}
+                            contentProps={{ maxW: "300px" }}
+                          />
+                        </HStack>
+                      </>
+                    )}
+                    {soniType === "data_composer" && (
+                      <>
+                        <HStack>
+                          <Checkbox.Root
+                            colorPalette="teal"
+                            checked={ticks}
+                            onCheckedChange={(e) => setTicks(!!e.checked)}
+                          >
+                            <Checkbox.HiddenInput />
+                            <Checkbox.Control />
+                            <Checkbox.Label fontWeight="semibold">
+                              Audible ticks
+                            </Checkbox.Label>
+                          </Checkbox.Root>
+                          <InfoTip
+                            content="Add short, audible 'ticks' at regular steps along the time axis, like the marks on a visual plot's axis. The interval is in the same units as input time values (or percent of the duration, if every layer uses row order as time), sounding ticks at multiples of the interval. With 'Align start times' on, the interval is counted from the start of playback. The interval is filled with a number giving about one tick per second by default (or whenever 'Align start times' is toggled). Type your own to customise."
+                            positioning={{ placement: "right" }}
+                            contentProps={{ maxW: "300px" }}
+                          />
+                        </HStack>
+                        <HStack ps={6}>
+                          <Field.Root width="auto" disabled={!ticks}>
+                            <Field.Label>
+                              {tickUnits === "percent"
+                                ? "Tick interval in % of the duration"
+                                : "Tick interval in your input units"}
+                            </Field.Label>
+                            <NumberInput.Root
+                              value={tickInterval}
+                              onValueChange={(e) => setTickInterval(e.value)}
+                              inputMode="decimal"
+                              min={0}
+                              width="120px"
+                              disabled={!ticks}
+                            >
+                              <NumberInput.Input
+                                placeholder="Auto"
+                                aria-label={
+                                  tickUnits === "percent"
+                                    ? "Tick interval, in percent of the duration"
+                                    : "Tick interval, in units of the input data used for time"
+                                }
+                              />
+                            </NumberInput.Root>
+                          </Field.Root>
+                        </HStack>
+                      </>
+                    )}
+                  </VStack>
+                </Collapsible.Content>
+              </Collapsible.Root>
 
               {observerValues && (
                 <HStack

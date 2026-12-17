@@ -46,8 +46,9 @@ class SonificationRequest(BaseModel):
     align_start: bool = False
     overlap_only: bool = False
     ticks: bool = False
-    tick_interval: Optional[float] = None  # None chooses an interval automatically
-    
+    tick_interval: Optional[float] = None  # None => auto
+    ring_out: bool = True  
+
 class TickIntervalRequest(BaseModel):
     layers: list[LayerRequest]
     duration: float

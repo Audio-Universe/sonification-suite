@@ -166,7 +166,8 @@ def generate_sonification(request: SonificationRequest, connection: Request):
     session_dir = TMP_DIR / session_id
     
     # Initialise AudioFigure
-    fig = AudioFigure(system=request.system)
+    ring = 10*float(request.ring_out)
+    fig = AudioFigure(system=request.system, ring_out=ring)
     built_layers = []  # (layer number, style dict, data, uses row number) for each layer added
 
     for i, layer in enumerate(request.layers, start=1):
