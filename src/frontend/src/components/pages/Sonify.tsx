@@ -754,35 +754,38 @@ export default function Sonify() {
                             </Checkbox.Label>
                           </Checkbox.Root>
                           <InfoTip
-                            content="Add short, audible 'ticks' at regular steps along the time axis, like the marks on a visual plot's axis. The interval is in the same units as input time values (or percent of the duration, if every layer uses row order as time), sounding ticks at multiples of the interval. With 'Align start times' on, the interval is counted from the start of playback. The interval is filled with a number giving about one tick per second by default (or whenever 'Align start times' is toggled). Type your own to customise."
+                            content="Add short, audible 'ticks' at regular steps along the time axis, like the marks on a visual plot's axis. The interval is in the same units as input time values (or percent of data points, if every layer uses row order as time), sounding ticks at multiples of the interval. With 'Align start times' on, the interval is counted from the start of playback. The interval is filled with a number giving about one tick per second by default (or whenever 'Align start times' is toggled). Type your own to customise."
                             positioning={{ placement: "right" }}
                             contentProps={{ maxW: "300px" }}
                           />
                         </HStack>
                         <HStack ps={6}>
                           <Field.Root width="auto" disabled={!ticks}>
-                            <Field.Label>
-                              {tickUnits === "percent"
-                                ? "Tick interval in % of the duration"
-                                : "Tick interval in your input units"}
-                            </Field.Label>
-                            <NumberInput.Root
-                              value={tickInterval}
-                              onValueChange={(e) => setTickInterval(e.value)}
-                              inputMode="decimal"
-                              min={0}
-                              width="120px"
-                              disabled={!ticks}
-                            >
-                              <NumberInput.Input
-                                placeholder="Auto"
-                                aria-label={
-                                  tickUnits === "percent"
-                                    ? "Tick interval, in percent of the duration"
-                                    : "Tick interval, in units of the input data used for time"
-                                }
-                              />
-                            </NumberInput.Root>
+                            <Field.Label>Tick interval</Field.Label>
+                            <HStack>
+                              <NumberInput.Root
+                                value={tickInterval}
+                                onValueChange={(e) => setTickInterval(e.value)}
+                                inputMode="decimal"
+                                min={0}
+                                width="120px"
+                                disabled={!ticks}
+                              >
+                                <NumberInput.Input
+                                  placeholder="Auto"
+                                  aria-label={
+                                    tickUnits === "percent"
+                                      ? "Tick interval, in percent of data points"
+                                      : "Tick interval, in units of the input data for time"
+                                  }
+                                />
+                              </NumberInput.Root>
+                              <Text fontSize="sm" aria-hidden="true">
+                                {tickUnits === "percent"
+                                  ? "% of data points"
+                                  : "[input units]"}
+                              </Text>
+                            </HStack>
                           </Field.Root>
                         </HStack>
                       </>
