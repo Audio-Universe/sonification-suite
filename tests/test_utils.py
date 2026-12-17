@@ -139,14 +139,6 @@ def test_update_style_leaves_unchanged_style_at_original_path(tmp_path):
     assert utils.update_style(source) == source
 
 
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [("2.5", True), ("-4", True), ("not a number", False)],
-)
-def test_is_number(value, expected):
-    assert utils.is_number(value) is expected
-
-
 def test_voice_chord_returns_four_voiced_notes_and_rejects_missing_fifth():
     assert utils.voice_chord("C") == ["C2", "G3", "E4", "C5"]
     with pytest.raises(ValueError, match="perfect fifth"):

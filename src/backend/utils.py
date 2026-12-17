@@ -192,14 +192,7 @@ def update_style(style_filepath: Path | str, observer: dict | None = None):
     updated_style = write_YAML_file(style_dict) if updated else Path(style_filepath)
     
     return updated_style
-
-
-def is_number(x):
-    try:
-        float(x)
-        return True
-    except ValueError:
-        return False
+    
     
 def voice_chord(chord_name: str):
 

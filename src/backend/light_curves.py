@@ -19,7 +19,7 @@ from astroquery.simbad import Simbad
 from astroquery.mast import Observations
 from scipy.ndimage import gaussian_filter1d
 from request_models import StarQuery, DataRequest, DownloadRequest, PlotRequest, RefineRequest
-from utils import resolve_file, is_number
+from utils import resolve_file
 
 
 router = APIRouter(prefix='/light-curves')
@@ -141,7 +141,7 @@ def sort_key(row):
 
 
 @router.post('/search-lightcurves/')
-async def search_lightcurves(query: StarQuery, request: Request):
+async def search_lightcurves(query: StarQuery):
     """
     Search for available light curves, given the name of a star.
     
@@ -152,15 +152,15 @@ async def search_lightcurves(query: StarQuery, request: Request):
     - Returns: JSON object containing a list of results
     """
     
-    # First, query SIMBAD to get indentifiers and position of the star
+    # First, query SIMBAD to get identifiers and position of the star
     try:
         idents, ra, dec = get_identifiers(query)
     except RuntimeError as e:
         # SIMBAD is down
         raise HTTPException(status_code=503, detail=str(e))
 
-    mission_filters = query.filters['mission']
-    missions = [k for k in mission_filters.keys() if mission_filters[k] == True]
+    mission_filters = query.filters.mission
+    missions = [mission for mission, enabled in mission_filters.model_dump().items() if enabled]
 
     # Get the correct string formatting for the error message
     match len(missions):
@@ -238,17 +238,16 @@ def get_identifiers(query: StarQuery):
         # Convert to a list of plain strings
         all_ids = ids_table["id"].tolist()
 
+        missions = query.filters.mission
+        
         prefixes = {
-            "TESS": "TIC",
-            "Kepler": "KIC",
-            "K2": "EPIC"
+            "TIC": missions.TESS,
+            "KIC": missions.Kepler,
+            "EPIC": missions.K2
         }
 
-        missions = query.filters['mission']
-
         # Filter for relevant idents
-        filtered = [prefixes[m] for m in missions if missions[m] == True]
-        result = [i for i in all_ids if any(i.startswith(p) for p in filtered)]
+        result = [i for i in all_ids if any(i.startswith(p) for p in prefixes.keys() if prefixes[p] == True)]
 
         return result, ra, dec
     

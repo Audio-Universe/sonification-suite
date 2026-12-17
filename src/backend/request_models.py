@@ -61,10 +61,17 @@ class NStarsRequest(BaseModel):
     max_magnitude: float
     
 #---------- Light Curves ----------#
+class MissionFilters(BaseModel):
+    TESS: bool = True
+    Kepler: bool = True
+    K2: bool = True
+
+class SearchFilters(BaseModel):
+    mission: MissionFilters
     
 class StarQuery(BaseModel):
     star_name: str
-    filters: dict
+    filters: SearchFilters
 
 class DownloadRequest(BaseModel):
     data_uri: str

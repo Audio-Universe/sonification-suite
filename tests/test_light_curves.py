@@ -144,7 +144,7 @@ def test_search_lightcurves_returns_results_and_coordinates(monkeypatch):
     )
 
     result = asyncio.run(
-        light_curves.search_lightcurves(query, SimpleNamespace())
+        light_curves.search_lightcurves(query)
     )
 
     assert result == {
@@ -164,7 +164,7 @@ def test_search_lightcurves_reports_no_matching_identifiers(monkeypatch):
     )
 
     with pytest.raises(HTTPException) as exc_info:
-        asyncio.run(light_curves.search_lightcurves(query, SimpleNamespace()))
+        asyncio.run(light_curves.search_lightcurves(query))
 
     assert exc_info.value.status_code == 400
     assert "No TESS light curves found" in exc_info.value.detail
