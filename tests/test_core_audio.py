@@ -63,8 +63,9 @@ def test_generate_sonification_builds_session_audio(
     calls = {}
 
     class FakeFigure:
-        def __init__(self, system):
+        def __init__(self, system, ring_out):
             calls["system"] = system
+            calls["ring_out"] = ring_out
 
         def sonify(self, frame, **kwargs):
             calls["kwargs"] = kwargs
@@ -110,6 +111,7 @@ def test_generate_sonification_builds_session_audio(
     assert result == {"file_ref": "session:audio_figure.wav", "alt_az": None}
     assert (session_dir / "audio_figure.wav").read_bytes() == b"audio"
     assert calls["system"] == "stereo"
+    assert calls["ring_out"] == 10  # sounds ring out by default
     assert calls["level"] == {"name": "sonification_1", "level": 0.6}
     assert calls["master_volume"] == 0.6
 
@@ -129,7 +131,7 @@ def test_generate_sonification_overlap_only_limits_play_range(
     calls = {}
 
     class FakeFigure:
-        def __init__(self, system):
+        def __init__(self, system, ring_out):
             self.sonifications = {}
             self.windows = {}
 
