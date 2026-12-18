@@ -63,8 +63,9 @@ def test_generate_sonification_builds_session_audio(
     calls = {}
 
     class FakeFigure:
-        def __init__(self, system):
+        def __init__(self, system, ring_out):
             calls["system"] = system
+            calls["ring_out"] = ring_out
 
         def sonify(self, frame, **kwargs):
             calls["kwargs"] = kwargs
@@ -110,8 +111,74 @@ def test_generate_sonification_builds_session_audio(
     assert result == {"file_ref": "session:audio_figure.wav", "alt_az": None}
     assert (session_dir / "audio_figure.wav").read_bytes() == b"audio"
     assert calls["system"] == "stereo"
+    assert calls["ring_out"] == 10  # sounds ring out by default
     assert calls["level"] == {"name": "sonification_1", "level": 0.6}
     assert calls["master_volume"] == 0.6
+
+
+@pytest.mark.parametrize(
+    "windows, expected",
+    [([(0.0, 10.0), (5.0, 15.0)], (5.0, 10.0)), ([(0.0, 1.0), (2.0, 3.0)], None)],
+)
+def test_generate_sonification_overlap_only_limits_play_range(
+    monkeypatch, tmp_path, session_id, windows, expected
+):
+    (tmp_path / session_id).mkdir()
+    data_path = tmp_path / "data.csv"
+    data_path.write_text("time,flux\n0,1\n1,2\n")
+    style_path = tmp_path / "style.yml"
+    style_path.write_text("map: []\n")
+    calls = {}
+
+    class FakeFigure:
+        def __init__(self, system, ring_out):
+            self.sonifications = {}
+            self.windows = {}
+
+        def sonify(self, frame, **kwargs):
+            name = f"sonification_{len(self.sonifications) + 1}"
+            self.windows[name] = windows[len(self.sonifications)]
+            self.sonifications[name] = SimpleNamespace(
+                render=lambda progress: None, save=lambda path: path.write_bytes(b"layer")
+            )
+
+        def set_play_range(self, play_range):
+            calls["play_range"] = play_range
+
+        def save(self, path, master_volume):
+            path.write_bytes(b"audio")
+
+    monkeypatch.setattr(core, "TMP_DIR", tmp_path)
+    monkeypatch.setattr(
+        core, "resolve_file", lambda ref: data_path if ref == "data" else style_path
+    )
+    monkeypatch.setattr(core, "AudioFigure", FakeFigure)
+    monkeypatch.setattr(core, "preprocess_style", lambda path, frame, request: {"map": []})
+    monkeypatch.setattr(core, "write_YAML_file", lambda style: tmp_path / "preprocessed.yml")
+    monkeypatch.setattr(core, "get_source_names", lambda frame, kind, layer: None)
+    monkeypatch.setattr(core, "write_mapping_table", lambda *args: None)
+    monkeypatch.setattr(core, "log_event", lambda **kwargs: None)
+    monkeypatch.setattr(core, "cleanup_old_layers", lambda *args: None)
+    request = SonificationRequest(
+        soni_type="data_composer",
+        layers=[LayerRequest(data_ref="data", style_ref="style")] * 2,
+        duration=5,
+        system="stereo",
+        data_name="Layers",
+        observer=None,
+        overlap_only=True,
+    )
+    connection = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"))
+
+    if expected:
+        assert core.generate_sonification(request, connection)["file_ref"] == "session:audio_figure.wav"
+        assert calls["play_range"] == expected
+    else:
+        with pytest.raises(HTTPException) as error:
+            core.generate_sonification(request, connection)
+        assert error.value.status_code == 400
+        assert "don't overlap" in error.value.detail
+        assert "play_range" not in calls
 
 
 def test_generate_sonification_rejects_non_csv_layer(

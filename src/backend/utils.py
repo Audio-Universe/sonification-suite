@@ -136,6 +136,39 @@ def get_time_axis(style):
                 return mapping.get('input', i)
 
 
+def add_row_index_time(df: pd.DataFrame, style: dict) -> pd.DataFrame:
+    """ Use the row number as Time when a style maps columns in order and the data has only one column.
+    
+    The built-in Data Composer styles take the data's columns in the order they are mapped, so a
+    dataset with only one column has no column for the time mapping. Rather than failing, insert a
+    row number column (0, 1, 2, ...) in Time's position, so that the data plays in row order with
+    even intervals across the sonification.
+    
+    Returns the data unchanged if the style names any input column, has no Time mapping, or the data
+    is not exactly one column short.
+    """
+    data_maps = []
+    for m in style['map']:
+        if 'fixed' not in m:
+            data_maps.append(m)
+    
+    if any('input' in m for m in data_maps) or len(df.columns) != len(data_maps) - 1:
+        return df
+    
+    time_position = next(
+        (i for i, m in enumerate(data_maps) if m.get('output') in ['time', 'time_evo']), None
+    )
+    if time_position is None:
+        return df
+    
+    indexed = df.copy()
+    name = 'Row'
+    while name in indexed.columns:
+        name = f'_{name}'
+    indexed.insert(time_position, name, np.arange(len(indexed)))
+    return indexed
+
+
 def update_style(style_filepath: Path | str, observer: dict | None = None):
     """ This loads the style file into a dictionary, and checks if anything needs re-writing into the format that
             STRAUSS expects. These criteria are as follows:

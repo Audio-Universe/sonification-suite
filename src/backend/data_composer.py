@@ -2,8 +2,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pathlib import Path
 from paths import TMP_DIR, STYLE_FILES_DIR, SUGGESTED_DATA_DIR, SAMPLES_DIR
 from context import session_id_var
-from request_models import DataRequest, ComposerRefineRequest as RefineRequest, HeaderRequest, LayerRequest
-from utils import resolve_file, read_YAML_file
+from request_models import DataRequest, ComposerRefineRequest as RefineRequest, HeaderRequest, LayerRequest, TickIntervalRequest
+from utils import resolve_file, read_YAML_file, add_row_index_time, get_time_axis
+from sonification_helpers import suggest_tick_interval, composer_play_range
 import numpy as np
 import pandas as pd
 from pandas.api.types import is_numeric_dtype
@@ -164,7 +165,8 @@ def validate_layer(request: LayerRequest):
     style_path = str(resolve_file(request.style_ref))
     
     style = read_YAML_file(style_path)
-    df = pd.read_csv(data_path)
+    # Can use the row number as Time if the data has only one column
+    df = add_row_index_time(pd.read_csv(data_path), style)
     
     response = {
         'missing_columns': [], # Columns mentioned in style but absent from data
@@ -199,3 +201,67 @@ def validate_layer(request: LayerRequest):
                 response['non_numeric_columns'].append(df.columns[i])
 
     return response
+
+
+def layer_time_range(layer: LayerRequest, align_start: bool) -> tuple[float, float] | int | None:
+    """The range of a layer's time values, as placed on the shared time axis.
+
+    Returns the number of rows instead for a layer using the row order as Time, and None for one
+    with no time mapping.
+    """
+    style = read_YAML_file(str(resolve_file(layer.style_ref)))
+    df = pd.read_csv(str(resolve_file(layer.data_ref)))
+
+    time_axis = get_time_axis(style)
+    if time_axis is None:
+        return None
+    if add_row_index_time(df, style) is not df:
+        return len(df)
+
+    try:
+        column = df.iloc[:, time_axis] if isinstance(time_axis, int) else df[time_axis]
+    except (IndexError, KeyError):
+        return None
+    if not is_numeric_dtype(column) or column.isna().all():
+        return None
+
+    lo, hi = float(column.min()), float(column.max())
+    # 'Align start times' shifts each layer to start from 0
+    return (0.0, hi - lo) if align_start else (lo, hi)
+
+
+@router.post('/suggest-tick-interval/')
+def suggest_ticks(request: TickIntervalRequest):
+    """Suggest a round tick interval, about one tick per second, for the 'Audible ticks' option.
+
+    Works out the time range that will be played (as generate_sonification would, given the
+    'Align start times' and 'Only play where layers overlap' options) without sonifying.
+
+    Returns:
+        interval (float | None): the suggested interval, or None if there is no range to tick
+        units (str): 'data' for the data's time units, or 'percent' (of the way through) if every
+            layer uses the row order as Time
+    """
+    time_ranges, row_counts = [], []
+    for layer in request.layers:
+        try:
+            time_range = layer_time_range(layer, request.align_start)
+        except Exception:
+            # e.g. a layer not set up yet. Its range can't be known, so skip it
+            continue
+        if isinstance(time_range, tuple):
+            time_ranges.append(time_range)
+        elif time_range is not None:
+            row_counts.append(time_range)
+
+    try:
+        play_range = composer_play_range(time_ranges, row_counts, request.overlap_only)
+    except ValueError:
+        play_range = None
+
+    units = 'data' if time_ranges else 'percent'
+    if play_range is None or request.duration <= 0:
+        return {'interval': None, 'units': units}
+
+    lo, hi = play_range
+    return {'interval': suggest_tick_interval(hi - lo, request.duration), 'units': units}

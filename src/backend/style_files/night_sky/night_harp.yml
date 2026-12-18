@@ -18,7 +18,7 @@ map:
     function: 'invert'
 
   - input: 'magnitude'
-    input_range: ['0%', '120%']
+    input_range: ['0%', '100%']
     output: 'time'
 
   - input: 'relative_azimuth'

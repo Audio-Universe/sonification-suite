@@ -23,7 +23,7 @@ map:
     output: 'pitch'
 
   - input: 'ra_corrected'
-    input_range: ['0%', '210%']
+    input_range: ['0%', '100%']
     output: 'time'
     function: 'invert'
 

@@ -1,6 +1,6 @@
 name: "Power Hum"
 
-description: "A whirring synth increases with pitch as the values in Column 2 increase. Uses Column 1 as the time axis."
+description: "A whirring synth increases with pitch as the values in Column 2 increase. Uses Column 1 as the time axis, or row order if the data has only one column."
 
 generator:
   type: "sampler"

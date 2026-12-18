@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Cookie, Response
 from fastapi.responses import FileResponse
 from pathlib import Path
 from strauss import AudioFigure
+from strauss.utilities import peak_to_int32, write_audio
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -17,8 +18,8 @@ from pydub import AudioSegment
 # Internal imports (from Suite)
 from paths import TMP_DIR, STYLE_FILES_DIR, SUGGESTED_DATA_DIR, SYNTHS_DIR, SAMPLES_DIR
 from context import session_id_var
-from utils import resolve_file, read_YAML_file, write_YAML_file, is_synth, write_sound_to_style, cleanup_old_layers, is_bot
-from sonification_helpers import get_source_names, preprocess_style, place_on_dome, write_mapping_table
+from utils import resolve_file, read_YAML_file, write_YAML_file, is_synth, write_sound_to_style, cleanup_old_layers, is_bot, add_row_index_time
+from sonification_helpers import get_source_names, preprocess_style, place_on_dome, write_mapping_table, align_time_start, add_ticks, composer_play_range
 from generator_mods import GENERATOR_MODS
 from request_models import DataRequest, CustomStyleSettings, SonificationRequest, SoundInfo, VolumeRequest
 from inputs_outputs import INPUTS, OUTPUTS
@@ -116,18 +117,27 @@ def generate_sonification(request: SonificationRequest, connection: Request):
         
             3.1. Resolve data and style refs to their full filepaths
             3.2. Convert data to Pandas DataFrame
-            3.3. Pre-process Style file by making all necessary edits
+            3.3. Pre-process Style file by making all necessary edits (and shift the layer's time values to
+            start from 0, if the Data Composer 'Align start times' option is on)
             3.4. Initialise the kwargs dict which is given to the AudioFigure's sonify() function
             3.5. Set up 'Place on Dome' feature (if using)
             3.6. Add layer to the AudioFigure by calling sonify()
-            3.7. Write the layer's Mapping Table to CSV
-            3.8. Write the layer audio to WAV so user can download individual layers
-            
+
             Loop through these steps as many times as there are layers
-            
-        4. Write the AudioFigure to WAV in user's session directory
+
+        4. For Data Composer, set the time range played from the layers with time values (or only
+        where every layer has data, if 'Only play where layers overlap' is on). If 'Audible ticks' is on, add ticks
+        across the play range
         
-        5. Log the 'sonification generated' event in the analytics file, and cleanup any old audio files
+        5. Loop through the Layers again, now that all are added, so the common timeline used is
+        up to date when we:
+
+            5.1. Write the layer's Mapping Table to CSV
+            5.2. Write the layer audio to WAV so user can download individual layers
+
+        6. Write the AudioFigure output to WAV in user's session directory
+
+        7. Log the 'sonification generated' event in the analytics file, and cleanup any old audio files
 
     Args:
         request (SonificationRequest): the request object, containing all sonification instructions
@@ -156,8 +166,10 @@ def generate_sonification(request: SonificationRequest, connection: Request):
     session_dir = TMP_DIR / session_id
     
     # Initialise AudioFigure
-    fig = AudioFigure(system=request.system)
-    
+    ring = 10*float(request.ring_out)
+    fig = AudioFigure(system=request.system, ring_out=ring)
+    built_layers = []  # (layer number, style dict, data, uses row number) for each layer added
+
     for i, layer in enumerate(request.layers, start=1):
         
         # Resolve data and style file names to actual paths in backend
@@ -174,8 +186,19 @@ def generate_sonification(request: SonificationRequest, connection: Request):
             else:
                     raise ValueError(f'{data_type} file type not suitable for sonification, please use .csv.')
             
+            # Use the row number as Time if only one array provided
+            uses_row_number = False
+            if request.soni_type == 'data_composer':
+                indexed = add_row_index_time(df, read_YAML_file(style_filepath))
+                uses_row_number = indexed is not df
+                df = indexed
+            
             # Make all necessary edits to Style file
             style_dict = preprocess_style(style_filepath, df, request)
+            
+            # Optionally, shift all sonifications to start at the same time
+            if request.soni_type == 'data_composer' and request.align_start:
+                df = align_time_start(df, style_dict)
             
             # Build dict with keyword arguments for sonification function
             kwargs = {
@@ -185,6 +208,11 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                 'source_names': get_source_names(df, request.soni_type, layer)
             }
             
+            if uses_row_number:
+                # Row numbers aren't comparable between datasets, so stretch this layer over the
+                # whole duration rather than placing it on the shared time axis
+                kwargs['time_scaling'] = 'fit'
+            
             # Handle case 'Place on Dome' feature is being used
             if request.observer:
                 alt_az = place_on_dome(request.observer, style_dict, kwargs, request.system)
@@ -192,38 +220,91 @@ def generate_sonification(request: SonificationRequest, connection: Request):
                 alt_az = None
             
             # Add layer to the AudioFigure and sonify
-            soni = fig.sonify(df, **kwargs)
-            
+            fig.sonify(df, **kwargs)
+
             if layer.volume != 1:
                 # Set initial volume if not 1 (default)
                 fig.set_level(name=f'sonification_{i}', level=layer.volume)
-            
-            # Write the Mapping Table to CSV in user's session directory
-            write_mapping_table(fig, style_dict, request.soni_type, request.observer, df, i, session_dir)
-            
-            if len(request.layers) > 1:
-                # Save individual layers so users can download them if desired
-                soni.render(progress=False)
-                layer_name = f'layer_{i}.wav'
-                layer_path = session_dir / layer_name
-                soni.save(layer_path)
-            
+
+            built_layers.append((i, style_dict, df, uses_row_number))
+
         except HTTPException:
             raise
-        
+
         except Exception as e:
             LOG.error("Error generating sonification:\n" + traceback.format_exc())
             raise HTTPException(
                 status_code=500,
                 detail="Error generating sonification. If error persists, please try again with different Style settings."
             )
+
+    # Set the stretch of the shared time axis played from the layers with time values, so layers
+    # stretched over the duration by row number don't count (STRAUSS counts the first layer's
+    # row numbers otherwise). Optionally play only where every layer has data
+    if request.soni_type == 'data_composer':
+        try:
+            play_range = composer_play_range(
+                [tuple(fig.windows[f'sonification_{i}']) for i, _, _, rows in built_layers
+                 if not rows and fig.windows.get(f'sonification_{i}') is not None
+                and np.all(np.isfinite(fig.windows[f'sonification_{i}']))],
+                [len(df) for _, _, df, rows in built_layers if rows],
+                request.overlap_only,
+            )
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="These layers don't overlap in time, so there is nothing to play with 'Only play where layers overlap'. "
+                       "Try 'Align start times', or turn off the overlap option."
+            )
+        if play_range is not None:
+            fig.set_play_range(play_range)
     
+    # Optionally add audible ticks along the time axis, like tick marks on a plot
+    if request.soni_type == 'data_composer' and request.ticks:
+        try:
+            # Aligned layers' time values are offsets from their start, so count ticks from the
+            # start of playback; otherwise mark round values of the data's own time units
+            units = 'start' if request.align_start else 'data'
+            add_ticks(fig, request.tick_interval, units)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    # Write per-layer outputs only once every layer is added: layers share the figure's
+    # time axis, so each new layer can change where earlier ones sit in time
+    for i, style_dict, df, _ in built_layers:
+        try:
+            # Write the Mapping Table to CSV in user's session directory
+            write_mapping_table(fig, style_dict, request.soni_type, request.observer, df, i, session_dir)
+
+            if len(request.layers) > 1:
+                # Save individual layers so users can download them if desired.
+                # Look the layer up from the figure rather than the object sonify()
+                # returned as the figure re-builds a layer when the timeline changes
+                soni = fig.sonifications[f'sonification_{i}']
+                soni.render(progress=False)
+                layer_name = f'layer_{i}.wav'
+                layer_path = session_dir / layer_name
+                soni.save(layer_path)
+
+        except Exception as e:
+            LOG.error("Error generating sonification:\n" + traceback.format_exc())
+            raise HTTPException(
+                status_code=500,
+                detail="Error generating sonification. If error persists, please try again with different Style settings."
+            )
+
     filename = 'audio_figure.wav'
     filepath = session_dir / filename
     
     # Set master volume to maximum of all layer volumes
     master_volume = max([layer.volume for layer in request.layers])
     fig.save(filepath, master_volume=master_volume)
+
+    ticks_path = session_dir / 'ticks.wav'
+    ticks_path.unlink(missing_ok=True)
+    if request.soni_type == 'data_composer' and request.ticks and len(request.layers) > 1:
+        # Save the ticks alone, so they stay in when layer volumes are re-mixed
+        write_audio(ticks_path, fig.samprate, peak_to_int32(fig._make_ticks()), master_volume=fig.ticks['level'])
     
     log_event(session_id=session_id, ip=connection.client.host, event='sonification_generated', sonification_type=request.soni_type)
     cleanup_old_layers(session_id, len(request.layers))
@@ -447,6 +528,11 @@ def mix_layer_volumes(request: VolumeRequest):
         adjusted = layer_audio + gain_db -headroom # Add 5db headroom to avoid clipping
         
         master = master.overlay(adjusted)
+
+    ticks_path = session_dir / 'ticks.wav'
+    if not is_single_layer and ticks_path.exists():
+        # Ticks keep their level whatever the layer volumes
+        master = master.overlay(AudioSegment.from_wav(ticks_path) - 5.0)
 
     master_path = session_dir / "audio_figure_mixed.wav"
     master.export(master_path, format='wav')
@@ -1082,8 +1168,8 @@ def format_style(settings: CustomStyleSettings):
                 # Swap time for time_evo if using Objects
                 m['output'] = 'time_evo'
             else:
-                # Add extra time for Events to play out
-                m['input_range'] = ['0%', '110%']
+                # New STRAUSS ring-out lets the last events play
+                m['input_range'] = ['0%', '100%']
                 
         elif m['output'] == 'pitch':
             # Swap pitch for pitch_shift if Objects, or Events with no notes given

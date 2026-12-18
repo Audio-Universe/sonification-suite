@@ -11,7 +11,7 @@ generator:
 map:
 
 - input: magnitude
-  input_range: ['0%','120%']
+  input_range: ['0%', '100%']
   output: time
   
 - input: ra_corrected

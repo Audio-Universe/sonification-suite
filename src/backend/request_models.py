@@ -43,7 +43,18 @@ class SonificationRequest(BaseModel):
     system: Literal['mono', 'stereo', '5.1', '7.1']
     data_name: str
     observer: Optional[dict]
-    
+    align_start: bool = False
+    overlap_only: bool = False
+    ticks: bool = False
+    tick_interval: Optional[float] = None  # None => auto
+    ring_out: bool = True  
+
+class TickIntervalRequest(BaseModel):
+    layers: list[LayerRequest]
+    duration: float
+    align_start: bool = False
+    overlap_only: bool = False
+
 class VolumeRequest(BaseModel):
     volumes: list[float]
     

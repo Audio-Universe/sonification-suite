@@ -1,6 +1,6 @@
 name: "Pentatonic Harp"
 
-description: "Harp plays an E Minor Pentatonic scale, where pitch increases with the values in Column 2. Uses Column 1 as the time axis."
+description: "Harp plays an E Minor Pentatonic scale, where pitch increases with the values in Column 2. Uses Column 1 as the time axis, or row order if the data has only one column."
 
 generator:
   type: "sampler"
