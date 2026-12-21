@@ -312,10 +312,10 @@ are scoped to the session; they are not permanent public URLs.
 For applications that need to time visual events to the audio, use the mapping
 table CSV, which relates source data rows or identifiers to their position in
 the sonification. The backend currently writes one file per layer to the
-session workspace, named `mapping_table_0.csv`, `mapping_table_1.csv`, and so
-on (layer indexes start at zero). The generation response does not return
+session workspace, named `mapping_table_1.csv`, `mapping_table_2.csv`, and so
+on (layer indexes start at one). The generation response does not return
 these file references; with the same session cookie, retrieve a table using
-`GET /core/download/session:mapping_table_0.csv` for the first layer. This
+`GET /core/download/session:mapping_table_1.csv` for the first layer. This
 filename convention reflects the current implementation, so verify it against
 the deployed API before depending on it.
 
