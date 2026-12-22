@@ -335,8 +335,9 @@ export default function Lightcurves() {
     <PageContainer>
       <VisuallyHidden>
         <div role="status" aria-live="polite" aria-atomic="true">
-          {resultsReady ??
-            `${lightcurves.length} results found for ${searchTerm}`}
+          {resultsReady
+            ? `${lightcurves.length} results found for ${searchTerm}`
+            : ""}
         </div>
       </VisuallyHidden>
       <Heading as="h1">Light Curves</Heading>
@@ -596,7 +597,7 @@ export default function Lightcurves() {
       )}
       {resultsReady && (
         <>
-          <Heading ref={searchResultsRef}>
+          <Heading ref={searchResultsRef} tabIndex={-1}>
             Search results for {searchTerm}
           </Heading>
           <br />

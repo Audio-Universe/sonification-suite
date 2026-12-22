@@ -9,3 +9,4 @@ The aim of this section is to provide a holistic overview of the code and the in
 - [API Integration Guide](api-integration-guide.md)
 - [Local Installation](installation.md)
 - [Building Extensions](extensions.md)
+- [Frontend Accessibility](frontend-accessibility.md)

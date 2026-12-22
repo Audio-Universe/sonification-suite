@@ -21,6 +21,7 @@ nav:
     - API Reference: developer-guide/api-reference.md
     - API Integration Guide: developer-guide/api-integration-guide.md
     - Building Extensions: developer-guide/building-extensions.md
+    - Frontend Accessibility: developer-guide/frontend-accessibility.md
 
 markdown_extensions:
   - admonition

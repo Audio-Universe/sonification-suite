@@ -467,7 +467,7 @@ if __name__ == "__main__":
     
     while True:
         # Get the sonification type name
-        name = input("Enter the name of your new sonification type (e.g. Exoplanets): ")
+        name = input("Enter the name of your new sonification type in plural form (e.g. Exoplanets): ")
 
         soni_type = normalise_name(name)
 

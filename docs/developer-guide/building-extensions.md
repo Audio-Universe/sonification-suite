@@ -9,7 +9,7 @@ The Suite is designed to be extensible, allowing developers to introduce new son
 
 This means developers can focus primarily on the scientific data, sonification methods and user experience specific to their extension, rather than having to worry too much about the underlying application architecture.
 
-Note that this feature is exclusive to the ***Planetaria*** module. If new modules are added in future, it would be wise to update the template generator to reflect this.
+Note that this feature is exclusive to the ***Planetaria*** module. If new modules are added in future, it would be wise to update the template generator to reflect this. You can see an overview of how to add a whole new module [here](#adding-a-whole-new-module).
 
 ## Overview
 
@@ -188,3 +188,110 @@ Check that:
 - The backend endpoints return the expected responses.
 - Sonification generates successfully and produces the expected audio/mapping table.
 - Existing sonification types continue to work as expected.
+
+## Adding a Whole New Module
+
+The steps above add a new **sonification type** within the existing
+***Planetaria*** module. A whole new module is a larger extension. It adds a
+new domain and workflow to the application, rather than another option inside
+Planetaria.
+
+For example, a future *Biology* module might let users select cellular datasets, choose a biology-specific refine process, and use it's own Styles. Like Planetaria and Data Composer, it
+would appear as a card on the main landing page and have its own route and
+workflow.
+
+Adding a module will normally require work in the following areas.
+
+### 1. Add a Landing Card
+
+The module cards are defined in `MODULES` in
+`src/frontend/src/components/pages/Landing.tsx`. Add an entry with:
+
+- A unique ID.
+- A display label and short description.
+- A route to the module.
+- An icon from the Lucide or React Icons library.
+
+The card should use the same `ModuleCard` component as the existing modules.
+This preserves the shared keyboard and screen-reader behaviour. For a card that
+opens an external service, set `external` and provide the external URL; internal
+modules should normally use `href` and React Router navigation.
+
+### 2. Create the Module Routes
+
+Add the module and its page routes in `src/frontend/src/App.tsx`.
+
+Existing modules use the following patterns:
+
+- Planetaria uses `/planetaria` with child routes for each sonification type,
+  Refine, Style, and Sonify.
+- Data Composer uses `/data-composer` with a provider around its route tree.
+  The provider retains its shared layer state as users move between pages.
+
+A new module would need it's own routes added to `App.tsx`. For example:
+
+```tsx
+<Route path="/biology">
+  <Route index element={<Biology />} />
+  <Route path="refine" element={<Refine />} />
+  <Route path="style" element={<Style />} />
+  <Route path="sonify" element={<Sonify />} />
+</Route>
+```
+
+Use shared components such as `Refine`, `Style`, and `Sonify`
+where their workflow is a good fit. Add dedicated components only where the
+module has genuinely different behaviour.
+
+### 3. Define Module Components
+
+Create the module's pages and reusable components under
+`src/frontend/src/components/pages` and `src/frontend/src/components`, using the existing ones as a template.
+
+Plan the workflow before implementation. A typical module will need:
+
+- A module landing page.
+- A way to select or search for datasets.
+- Module-specific refine menus.
+- Suggested styles.
+
+Each module should use the shared `PageContainer.tsx` shell and existing UI components for
+consistent navigation, notifications, dialogs, loading states, and focus
+behaviour. The workflow should also follow the frontend accessibility patterns
+in [Frontend Accessibility](frontend-accessibility.md).
+
+### 4. Carry Data Between Pages
+
+Decide which values need to remain available while users move through the
+module. The application already passes values such as `soniType`, dataset
+references, style references, and more through
+`src/frontend/src/types/navigation.ts`.
+
+Add to `NavigationState` if the new workflow needs additional shared values.
+
+### 5. Add Backend Functionality
+
+Add dedicated backend routers for each sonification type in your module. For example, a Biology module might have `src/backend/brain_waves.py` and `src/backend/dna.py`, etc.
+
+Import the routers in `src/backend/main.py` and add them to the list passed to
+`app.include_router(...)`. The existing session middleware will identify the
+current user and make their temporary session directory available.
+
+Backend file outputs should use the same file-reference conventions used
+elsewhere in the Suite. Use `resolve_file` and session-aware storage rather than
+exposing internal server paths or hard-coding file locations.
+
+### 6. Suggested Styles and Datasets
+
+You will likely want to add suggested styles and datasets.
+
+Depending on the design, this may require:
+
+- A style file directory, such as `style_files/biology/`.
+- A suggested data directory, such as `suggested_data/biology/`
+- Audio previews for suggested styles.
+- Entries in `src/backend/inputs_outputs.py` for available mapping inputs for each sonification type.
+
+The custom style menu and `Style.tsx` page should be reused if possible.
+
+
